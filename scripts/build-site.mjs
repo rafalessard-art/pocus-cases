@@ -52,6 +52,30 @@ if (usesDemoDb && process.env.VERCEL_ENV === 'production') {
   viteEnv.VITE_SUPABASE_ANON_KEY = '';
   viteEnv.VITE_SUPABASE_PUBLISHABLE_KEY = '';
 }
+// Review build (branch "review", or any build that declares VITE_EXPECTED_ENVIRONMENT=review): fail closed.
+// The reviewer deployment must reach only the separate Canadian review database. If its branch-scoped
+// variables are missing, fall back to the general Preview values, or point at the US development
+// project, the build stops here instead of producing a portal connected to the wrong data.
+// (At runtime the portal also checks the database's own environment after sign-in: lib/environment.ts.)
+const isReviewBuild = process.env.VERCEL_GIT_COMMIT_REF === 'review' || process.env.VITE_EXPECTED_ENVIRONMENT === 'review';
+if (isReviewBuild) {
+  const problems = [];
+  if (process.env.VITE_EXPECTED_ENVIRONMENT !== 'review') problems.push('VITE_EXPECTED_ENVIRONMENT must be "review" (branch-scoped variable missing?)');
+  if (!portalUrl) problems.push('VITE_SUPABASE_URL is not set');
+  else if (usesDemoDb) problems.push('VITE_SUPABASE_URL points at the US development project');
+  else if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co\/?$/.test(portalUrl)) problems.push('VITE_SUPABASE_URL is not a hosted Supabase project URL');
+  // The committed .env.production carries the US project's key under VITE_SUPABASE_ANON_KEY, and Vite
+  // reads that file for anything the environment doesn't set: the review key must be set under that name.
+  if (!process.env.VITE_SUPABASE_ANON_KEY) problems.push('VITE_SUPABASE_ANON_KEY (the review project\'s publishable key) is not set for this branch');
+  else if (process.env.VITE_SUPABASE_ANON_KEY === fileEnv('.env.production').VITE_SUPABASE_ANON_KEY) problems.push('VITE_SUPABASE_ANON_KEY is the US development project\'s key');
+  if (process.env.VITE_DEMO_ACCESS !== 'true') problems.push('VITE_DEMO_ACCESS must be "true"');
+  if (process.env.VERCEL_ENV === 'production') problems.push('the review build must be a Preview deployment, never Production');
+  if (problems.length) {
+    console.error(`✖ Review build refused (fail-closed):\n  - ${problems.join('\n  - ')}`);
+    process.exit(1);
+  }
+  console.log('review build: environment checks passed (separate review database, demonstration sign-in on, Preview only)');
+}
 // Demonstration (reviewer) sign-in is never compiled into a production build.
 if (process.env.VERCEL_ENV === 'production' && viteEnv.VITE_DEMO_ACCESS) {
   console.warn('⚠ VITE_DEMO_ACCESS is ignored in production builds: demonstration sign-in is not included.');

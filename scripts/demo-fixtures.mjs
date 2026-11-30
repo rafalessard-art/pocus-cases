@@ -17,7 +17,8 @@
  *   # optional: also put the synthetic files into local Storage (needed to open them in the portal)
  *   STORAGE_URL=http://127.0.0.1:54321 SERVICE_ROLE_KEY=... node scripts/demo-fixtures.mjs
  *
- * Local stacks only.
+ * Local stacks, or the hosted review project named in REVIEW_PROJECT_REF (whose database must
+ * report environment 'review'). Never the US development project.
  */
 import pg from 'pg';
 import { readFileSync } from 'node:fs';
@@ -26,10 +27,26 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/;
+const US_DEVELOPMENT_REF = 'ngnggoekezucadlwiomp';
+/**
+ * Local stacks, or the ONE hosted review project named in REVIEW_PROJECT_REF (WP4B; never the US
+ * development project). For the review project the database must also report environment 'review'
+ * (checked in loadFixtures), so a mistyped reference cannot load fixtures anywhere else.
+ */
+export function reviewRef() {
+  const ref = process.env.REVIEW_PROJECT_REF ?? '';
+  if (!ref) return null;
+  if (!/^[a-z0-9]{20}$/.test(ref) || ref === US_DEVELOPMENT_REF) throw new Error('REVIEW_PROJECT_REF is not a separate review project reference');
+  return ref;
+}
 function assertLocal(what, value) {
   if (!value) return;
-  const host = new URL(value).hostname;
-  if (!LOCAL.test(host)) throw new Error(`${what} points at ${host}. Demonstration fixtures are loaded into local stacks only.`);
+  const u = new URL(value);
+  if (LOCAL.test(u.hostname)) return;
+  const ref = reviewRef();
+  const isReviewHost = ref && (u.hostname === `${ref}.supabase.co` || u.hostname === `db.${ref}.supabase.co`
+    || (u.hostname.endsWith('.pooler.supabase.com') && decodeURIComponent(u.username) === `postgres.${ref}`));
+  if (!isReviewHost) throw new Error(`${what} points at ${u.hostname}. Demonstration fixtures are loaded into local stacks or the named review project only.`);
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -63,6 +80,10 @@ const iso = (d) => new Date(d).toISOString().slice(0, 10);
 export async function loadFixtures(pool, opts = {}) {
   const log = opts.log ?? (() => {});
   const sql = async (text, params = []) => (await pool.query(text, params)).rows;
+  if (opts.requireEnvironment) {
+    const env = (await sql(`select environment from public.deployment_settings`))[0]?.environment ?? null;
+    if (env !== opts.requireEnvironment) throw new Error(`this database reports environment ${env ?? '(none)'}; fixtures for ${opts.requireEnvironment} refused`);
+  }
   const [{ n }] = await sql(`select count(*)::int as n from public.cohorts where id = $1`, [FIXTURE.blocks.past]);
   if (n > 0) {
     log('Demonstration fixtures already present; nothing to do.');
@@ -138,8 +159,9 @@ export async function loadFixtures(pool, opts = {}) {
   log('demo exam');
   const media = {};
   for (const [key, file, mime, w, h, dur] of [
-    ['DEMO-SIM-PLAX-DCM', 'SIM-PLAX-DCM.webm', 'video/webm', 448, 448, 2],
-    ['DEMO-SIM-A4C-RV', 'SIM-A4C-RVSTRAIN.webm', 'video/webm', 448, 448, 2],
+    // H.264 MP4 (converted from the simulator's VP9 WebM) so the loops play in Safari on Mac, iPad and iPhone.
+    ['DEMO-SIM-PLAX-DCM', 'SIM-PLAX-DCM.mp4', 'video/mp4', 448, 448, 1.3],
+    ['DEMO-SIM-A4C-RV', 'SIM-A4C-RVSTRAIN.mp4', 'video/mp4', 448, 448, 1.3],
   ]) {
     const bytes = readFileSync(path.join(FILES, file));
     const r = await call(FIXTURE.admin, 'begin_media_upload', {
@@ -337,13 +359,13 @@ export async function loadFixtures(pool, opts = {}) {
   return { created: true, files, examVersionId: ex.exam_version_id, examId: ex.exam_id };
 }
 
-/** Put the synthetic files into a local Storage API (service role; local only). */
+/** Put the synthetic files into Storage (service role; local stacks or the named review project only). */
 export async function uploadFiles(files, { storageUrl, serviceKey }, log = () => {}) {
   assertLocal('STORAGE_URL', storageUrl);
   for (const f of files) {
     const res = await fetch(`${storageUrl}/storage/v1/object/${f.bucket}/${f.path}`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, 'Content-Type': f.mime, 'x-upsert': 'true' },
+      headers: { apikey: serviceKey, ...(serviceKey.startsWith('eyJ') ? { Authorization: `Bearer ${serviceKey}` } : {}), 'Content-Type': f.mime, 'x-upsert': 'true' },
       body: readFileSync(path.join(FILES, f.file)),
     });
     if (!res.ok) throw new Error(`upload ${f.bucket}/${f.path}: ${res.status} ${await res.text()}`);
@@ -355,8 +377,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('Set DATABASE_URL to the local database');
   assertLocal('DATABASE_URL', url);
-  const pool = new pg.Pool({ connectionString: url, max: 2 });
-  loadFixtures(pool, { log: (m) => console.log(`fixtures: ${m}`), storageUrl: process.env.STORAGE_URL, serviceKey: process.env.SERVICE_ROLE_KEY })
+  assertLocal('STORAGE_URL', process.env.STORAGE_URL);
+  const remote = !LOCAL.test(new URL(url).hostname);
+  const pool = new pg.Pool({ connectionString: url, max: 2, ...(remote ? { ssl: { rejectUnauthorized: false } } : {}) });
+  loadFixtures(pool, { log: (m) => console.log(`fixtures: ${m}`), storageUrl: process.env.STORAGE_URL, serviceKey: process.env.SERVICE_ROLE_KEY,
+    requireEnvironment: remote ? 'review' : undefined })
     .then(async (r) => {
       // Files for an existing fixture set (e.g. Storage was reset separately) can be re-sent with --files.
       if (!r.created && process.argv.includes('--files')) console.log('fixtures: --files needs a fresh fixture load');

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { getView, resetView, setView, useView } from './viewMode';
+import { EXPECTED_ENVIRONMENT, isEnvironmentMismatch } from './environment';
 
 export type Role = 'learner' | 'faculty' | 'admin' | 'reviewer';
 export type Profile = {
@@ -43,6 +44,8 @@ type AuthState = {
   mfaEnrollmentNeeded: boolean;
   /** Signed in but without an active invitation-backed profile, or with access that has ended. */
   noAccess: boolean;
+  /** Review build connected to a database that is not the review database: sign out, show nothing. */
+  environmentMismatch: boolean;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -54,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [access, setAccess] = useState<Access | null>(null);
   const [aal, setAal] = useState<{ current: string | null; next: string | null }>({ current: null, next: null });
+  const [accessFor, setAccessFor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadProfile = useCallback(async (s: Session | null) => {
@@ -61,6 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(null);
       setAccess(null);
       setAal({ current: null, next: null });
+      setAccessFor(null);
       return;
     }
     const [{ data }, acc, lvl] = await Promise.all([
@@ -74,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccess(a);
     if (a && a.role !== 'reviewer' && getView().previewAsReviewer) setView({ previewAsReviewer: false });
     setAal({ current: lvl.data?.currentLevel ?? null, next: lvl.data?.nextLevel ?? null });
+    setAccessFor(s.user.id);
   }, []);
 
   useEffect(() => {
@@ -115,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     mfaChallengeNeeded,
     mfaEnrollmentNeeded,
     noAccess: !loading && !!session && !mfaChallengeNeeded && !mfaEnrollmentNeeded && (!profile || (!!access && access.role === null)),
+    environmentMismatch: isEnvironmentMismatch(EXPECTED_ENVIRONMENT, session?.user.id ?? null, accessFor, access?.environment),
     refresh: () => loadProfile(session),
     signOut: async () => {
       await supabase.auth.signOut();

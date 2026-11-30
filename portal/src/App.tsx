@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout, TopNav } from './components/Layout';
 import { Spinner } from './components/ui';
@@ -40,10 +40,11 @@ const DemoAccess = lazy(() => import('./pages/admin/DemoAccess').then((m) => ({ 
  * fictional resident chosen first (staff keep their own access). role 'owner' is the real administrator only.
  */
 function RequireAuth({ role }: { role?: 'staff' | 'admin' | 'owner' | 'learner' }) {
-  const { loading, session, profile, noAccess, mfaChallengeNeeded, mfaEnrollmentNeeded } = useAuth();
+  const { loading, session, profile, noAccess, mfaChallengeNeeded, mfaEnrollmentNeeded, environmentMismatch } = useAuth();
   const view = useView();
   const loc = useLocation();
   if (loading) return <Spinner />;
+  if (environmentMismatch) return <WrongEnvironment />;
   if (session && mfaChallengeNeeded) return <Navigate to="/mfa" replace state={{ from: loc.pathname }} />;
   if (session && mfaEnrollmentNeeded && loc.pathname !== '/account') return <Navigate to="/account" replace />;
   if (!session || !profile || noAccess) return <Navigate to={{ pathname: "/login", hash: loc.hash }} replace state={{ from: loc.pathname }} />;
@@ -62,6 +63,26 @@ function Home() {
   if (view.actingLearner) return <LearnerHome />;
   if (isReviewer(profile)) return <ReviewerHome />;
   return isStaff(profile) ? <Navigate to="/faculty" replace /> : <LearnerHome />;
+}
+
+/** Review build connected to the wrong database (see lib/environment.ts): sign out and show nothing else. */
+function WrongEnvironment() {
+  const { signOut } = useAuth();
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current) return;
+    done.current = true;
+    void signOut();
+  }, [signOut]);
+  return (
+    <>
+      <TopNav />
+      <div className="wrap narrow">
+        <h1>Portal unavailable</h1>
+        <p>This version of the portal is not connected to its own database, so you have been signed out and nothing was shown. Please let the portal owner know.</p>
+      </div>
+    </>
+  );
 }
 
 function NotConfigured() {
