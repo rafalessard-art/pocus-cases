@@ -76,6 +76,17 @@ if (skipped.length) say(`  skipped on purpose (service-managed or short-lived): 
 const db = new pg.Client({ connectionString: T_DB });
 await db.connect();
 try {
+  // The API layer (PostgREST) read the database schema when the EMPTY stack started; the restored
+  // schema's functions are invisible to it until it reloads. Ask it to reload and wait until the
+  // portal's functions answer.
+  await db.query(`notify pgrst, 'reload schema'`);
+  let ready = false;
+  for (let k = 0; k < 30 && !ready; k += 1) {
+    const r = await fetch(`${T_API}/rest/v1/rpc/my_access`, { method: 'POST', headers: { apikey: T_ANON, 'content-type': 'application/json' }, body: '{}' });
+    ready = r.status !== 404;
+    if (!ready) await new Promise((res) => setTimeout(res, 1000));
+  }
+  say(`  API schema reloaded after the restore: ${ready ? 'yes' : 'NO (portal functions not visible to the API)'}`);
   // Fallback procedure (and safety net): any portal profile without an account gets one with the same id.
   const missing = (await db.query(`select p.id, p.email from public.profiles p left join auth.users u on u.id = p.id where u.id is null`)).rows;
   let recreated = 0;
@@ -107,10 +118,11 @@ try {
     if (!vj?.access_token || vj.user?.id !== p.id) { problems.push(`sign-in: HTTP ${vr.status}${vj?.user && vj.user.id !== p.id ? ' (different account id)' : ''}`); continue; }
     usable += 1;
     const rr = await fetch(`${T_API}/rest/v1/rpc/my_access`, { method: 'POST', headers: { apikey: T_ANON, Authorization: `Bearer ${vj.access_token}`, 'content-type': 'application/json' }, body: '{}' });
-    const acc = rr.ok ? await rr.json() : null;
+    const acc = await rr.json().catch(() => null);
     // profile_role proves the account resolves to its own portal record; an admin still needs the
     // authenticator (aal2) before the role is active, which this check deliberately does not bypass.
-    if (acc?.profile_role === p.role) linked += 1; else problems.push(`portal record after sign-in: ${acc?.profile_role ?? 'none'} (expected ${p.role})`);
+    if (rr.ok && acc?.profile_role === p.role) linked += 1;
+    else problems.push(`portal record after sign-in: ${acc?.profile_role ?? 'none'} (expected ${p.role}; HTTP ${rr.status}${!rr.ok ? ` ${acc?.code ?? ''}` : ''})`);
   }
   say(`  portal profiles: ${profiles.length} · without an account: ${orphans}`);
   say(`  accounts that can sign in: ${usable} of ${profiles.length} · resolving to their own portal record and role: ${linked} of ${profiles.length}`);
