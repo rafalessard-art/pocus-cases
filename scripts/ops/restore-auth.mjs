@@ -82,22 +82,22 @@ try {
   await db.query(`notify pgrst, 'reload schema'`);
   let ready = false;
   for (let k = 0; k < 30 && !ready; k += 1) {
-    const r = await fetch(`${T_API}/rest/v1/rpc/my_access`, { method: 'POST', headers: { apikey: T_ANON, 'content-type': 'application/json' }, body: '{}' });
+    const r = await fetch(`${T_API}/rest/v1/profiles?select=id&limit=1`, { headers: { apikey: T_ANON } });
     ready = r.status !== 404;
     if (!ready) await new Promise((res) => setTimeout(res, 1000));
   }
-  say(`  API layer serves the restored portal functions: ${ready ? 'yes' : 'NO'}`);
+  say(`  API layer serves the restored portal tables: ${ready ? 'yes' : 'NO'}`);
   if (!ready) {
     // Content-free facts for diagnosis: does the function exist, and may the API roles use it?
     const f = (await db.query(`select
         (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public')::int as public_functions,
-        (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'my_access')::int as my_access,
+        (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'my_role')::int as my_role,
         has_schema_privilege('authenticated', 'public', 'usage') as auth_schema_usage,
         has_schema_privilege('anon', 'public', 'usage') as anon_schema_usage,
-        (select bool_or(has_function_privilege('authenticated', p.oid, 'execute')) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'my_access') as auth_exec,
+        (select bool_or(has_function_privilege('authenticated', p.oid, 'execute')) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'my_role') as auth_exec,
         (select coalesce(string_agg(split_part(c, '=', 1), ','), '') from pg_roles r, unnest(r.rolconfig) c where r.rolname = 'authenticator') as authenticator_settings,
         (select count(*) from pg_event_trigger where evtname like 'pgrst%')::int as reload_triggers`)).rows[0];
-    say(`    diagnosis: public functions ${f.public_functions} · my_access present ${f.my_access} · schema usage authenticated/anon ${f.auth_schema_usage}/${f.anon_schema_usage} · execute ${f.auth_exec} · authenticator settings [${f.authenticator_settings}] · reload triggers ${f.reload_triggers}`);
+    say(`    diagnosis: public functions ${f.public_functions} · my_role present ${f.my_role} · schema usage authenticated/anon ${f.auth_schema_usage}/${f.anon_schema_usage} · execute ${f.auth_exec} · authenticator settings [${f.authenticator_settings}] · reload triggers ${f.reload_triggers}`);
     const logs = spawnSync('docker', ['logs', '--since', '15m', 'supabase_rest_pocus-restore-test'], { encoding: 'utf8' });
     const errs = `${logs.stdout}\n${logs.stderr}`.split('\n').filter((l) => /error|fail|schema cache|could not|listen/i.test(l))
       .map((l) => l.replace(/'[^']*'/g, "'…'").replace(/"[^"]{40,}"/g, '"…"').slice(0, 180)).slice(-12);
@@ -135,29 +135,32 @@ try {
     if (!vj?.access_token || vj.user?.id !== p.id) { problems.push(`sign-in: HTTP ${vr.status}${vj?.user && vj.user.id !== p.id ? ' (different account id)' : ''}`); continue; }
     usable += 1;
     // The token Auth issued for this sign-in, evaluated by the database exactly as the API would:
-    // its claims become request.jwt.claims for the 'authenticated' role. profile_role proves the
-    // account resolves to its own portal record; an admin still needs the authenticator (aal2)
-    // before the role is active, which this check deliberately does not bypass.
+    // its claims become request.jwt.claims for the 'authenticated' role. The account must resolve
+    // (auth.uid()) to its own portal record with the expected role. Uses only what every schema
+    // version has (the hosted project predates my_access), and never bypasses an MFA requirement.
     const claims = Buffer.from(vj.access_token.split('.')[1], 'base64url').toString('utf8');
     let acc = null;
     await db.query('begin');
     try {
       await db.query('set local role authenticated');
       await db.query(`select set_config('request.jwt.claims', $1, true)`, [claims]);
-      acc = (await db.query('select public.my_access() as a')).rows[0].a;
+      const r = (await db.query(`select auth.uid() = $1::uuid as same, (select role::text from public.profiles where id = auth.uid()) as role`, [p.id])).rows[0];
+      acc = r.same ? { profile_role: r.role } : { profile_role: 'a different record' };
     } catch (e) { problems.push(`portal record check: ${String(e.message).replace(/'[^']*'/g, "'…'").slice(0, 120)}`); }
     await db.query('rollback');
     if (acc?.profile_role === p.role) linked += 1;
     else if (acc) problems.push(`portal record after sign-in: ${acc.profile_role ?? 'none'} (expected ${p.role})`);
     if (ready) {
-      const rr = await fetch(`${T_API}/rest/v1/rpc/my_access`, { method: 'POST', headers: { apikey: T_ANON, Authorization: `Bearer ${vj.access_token}`, 'content-type': 'application/json' }, body: '{}' });
+      // the same account reads its own portal record through the API (row-level security applies)
+      const rr = await fetch(`${T_API}/rest/v1/profiles?select=role&id=eq.${p.id}`, { headers: { apikey: T_ANON, Authorization: `Bearer ${vj.access_token}` } });
       const ax = await rr.json().catch(() => null);
-      if (rr.ok && ax?.profile_role === p.role) apiLinked += 1;
+      if (rr.ok && Array.isArray(ax) && ax.length === 1 && ax[0].role === p.role) apiLinked += 1;
+      else problems.push(`own portal record through the API: HTTP ${rr.status}, ${Array.isArray(ax) ? `${ax.length} row(s)` : 'no rows'}`);
     }
   }
   say(`  portal profiles: ${profiles.length} · without an account: ${orphans}`);
   say(`  accounts that can sign in: ${usable} of ${profiles.length} · whose sign-in resolves to their own portal record and role: ${linked} of ${profiles.length}`);
-  say(`  same check through the API layer: ${ready ? `${apiLinked} of ${profiles.length}` : 'not possible (API layer does not serve the portal functions)'}`);
+  say(`  same check through the API layer: ${ready ? `${apiLinked} of ${profiles.length}` : 'not possible (API layer does not serve the portal tables)'}`);
   say(`  verified authenticator factors restored: ${factors}${AUTH_MODE === 'fallback' || missing.length ? ' (recreated accounts have none: re-enrol)' : ' (the same authenticator apps keep working)'}`);
   for (const pr of [...new Set(problems)]) say(`  problem: ${pr}`);
   const authTablesOk = AUTH_MODE === 'fallback' || [...AUTH_ONLY].every((t) => !failed[t]);
