@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { Page } from '../components/Layout';
 import { MediaView } from '../components/MediaView';
@@ -12,13 +13,50 @@ export function Result() {
   const { data, error, loading } = useLoad(() => rpc<any>('get_my_result', { p_attempt: attemptId }), [attemptId]);
   if (loading) return <Spinner />;
   if (error) return <div className="wrap"><ErrorNote error={error} /></div>;
-  const r = data;
+  return <ResultView r={data} justSubmitted={loc.state?.justSubmitted} reason={loc.state?.reason} />;
+}
+
+const POLICY: Record<string, string> = {
+  none: 'that the examination is complete, with no score',
+  score: 'their score',
+  score_domains: 'their score and performance by curriculum domain',
+  full_review: 'their score, performance by domain, and every question with the answer key and explanation',
+};
+
+/** Result of an examination rehearsal (reviewers and the owner): graded by rehearse_exam, nothing stored. */
+export function RehearsalResult() {
+  const loc = useLocation() as { state?: { result?: any; versionId?: string; reason?: string } };
+  const r = loc.state?.result;
+  if (!r) {
+    return (
+      <Page kicker="Examination rehearsal" title="Nothing to show" narrow>
+        <p className="muted">Rehearsal results are not stored, so they disappear when the page is reloaded. <Link to="/">Back to the demonstration</Link></p>
+      </Page>
+    );
+  }
   return (
-    <Page kicker="Examination" title={r.title} subtitle={`Attempt ${r.attempt_no}`} narrow>
-      {loc.state?.justSubmitted && (
+    <ResultView r={r} reason={loc.state?.reason} backTo="/" backLabel="← Back to the demonstration"
+      banner={(
+        <div className="notice" style={{ marginBottom: 18 }} data-testid="rehearsal-result">
+          <strong>Rehearsal — nothing was recorded.</strong> No attempt, answer or score was stored.
+          {r.pending_items > 0 ? ` ${r.pending_items} short-answer question${r.pending_items === 1 ? ' is' : 's are'} graded by faculty in the real workflow, so the score below excludes ${r.pending_items === 1 ? 'it' : 'them'}.` : ''}
+          {' '}After faculty release results, residents see {POLICY[r.resident_feedback_policy] ?? 'the feedback the examination is set to show'}.
+          {loc.state?.versionId && <> <Link to={`/demo/exam/${loc.state.versionId}`}>Start again</Link></>}
+        </div>
+      )} />
+  );
+}
+
+export function ResultView({ r, justSubmitted, reason, banner, backTo = '/exams', backLabel = '← Back to examinations' }: {
+  r: any; justSubmitted?: boolean; reason?: string; banner?: ReactNode; backTo?: string; backLabel?: string;
+}) {
+  return (
+    <Page kicker={r.rehearsal ? 'Examination rehearsal · nothing recorded' : 'Examination'} title={r.title} subtitle={r.rehearsal ? 'Result and full review' : `Attempt ${r.attempt_no}`} narrow>
+      {banner}
+      {justSubmitted && (
         <div className="notice ok" role="status" style={{ marginBottom: 18 }} data-testid="submitted-notice">
           <strong>Your examination has been submitted.</strong>{' '}
-          {loc.state.reason === 'time' ? 'Time ran out; every answer saved before the deadline was submitted.' : ''} A record of your
+          {reason === 'time' ? 'Time ran out; every answer saved before the deadline was submitted.' : ''} A record of your
           submission was stored at {fmtDate(r.submitted_at)}.
         </div>
       )}
@@ -58,7 +96,7 @@ export function Result() {
               <DomainBars domains={r.objectives.map((o: any) => ({ key: o.code, label: `${o.code} ${o.title ?? ''}`, pct: o.pct, n_items: o.n_items }))} />
             </details>
           )}
-          <p className="small muted">Domains below 70% are worth revisiting in the <Link to="/curriculum">curriculum</Link>.</p>
+          {!r.rehearsal && <p className="small muted">Domains below 70% are worth revisiting in the <Link to="/curriculum">curriculum</Link>.</p>}
         </>
       )}
       {r.items && (
@@ -72,7 +110,8 @@ export function Result() {
                 <div key={it.number} className="question">
                   <div className="qhead">
                     <span className="qnum">Question {it.number}</span>
-                    {it.is_correct ? <Badge tone="ok">Correct</Badge> : it.points_awarded > 0 ? <Badge tone="warn">Partial</Badge> : <Badge tone="bad">Incorrect</Badge>}
+                    {it.type === 'short_answer' && it.points_awarded == null ? <Badge tone="info">Graded by faculty</Badge>
+                      : it.is_correct ? <Badge tone="ok">Correct</Badge> : it.points_awarded > 0 ? <Badge tone="warn">Partial</Badge> : <Badge tone="bad">Incorrect</Badge>}
                   </div>
                   <p className="stem">{it.stem}</p>
                   <MediaView media={it.media} label={`Question ${it.number}`} />
@@ -104,7 +143,7 @@ export function Result() {
           </div>
         </>
       )}
-      <p style={{ marginTop: 24 }}><Link to="/exams">← Back to examinations</Link></p>
+      <p style={{ marginTop: 24 }}><Link to={backTo}>{backLabel}</Link></p>
     </Page>
   );
 }

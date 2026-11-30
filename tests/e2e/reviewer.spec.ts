@@ -225,19 +225,23 @@ test('demonstration access: owner, fresh reviewer session, perspectives, walkthr
     await shot(rv, 'w10-resident-exams');
   });
 
-  await test.step('reviewer: examination walkthrough records nothing', async () => {
-    const before = (await pool.query(`select count(*)::int as n from public.attempts`)).rows[0].n;
+  await test.step('reviewer: examination rehearsal in the real player records nothing', async () => {
+    const before = (await pool.query(`select (select count(*) from public.attempts)::int + (select count(*) from public.responses)::int as n`)).rows[0].n;
     await rv.getByTestId('exam-walkthrough').click();
-    await expect(rv.getByTestId('walkthrough-question')).toBeVisible();
+    await expect(rv).toHaveURL(/\/app\/demo\/exam\//);
+    await expect(rv.getByTestId('option-0')).toBeVisible();
     await expect(rv.locator('video').first()).toBeVisible();
-    await rv.getByTestId('walk-option-0').click();
+    await expect(rv.getByTestId('save-status')).toContainText('nothing is saved');
+    await rv.getByTestId('option-0').click();
     await shot(rv, 'w11-walkthrough-question');
-    await a11y(rv, 'walkthrough');
-    for (let i = 0; i < 5; i++) await rv.getByTestId('walkthrough-next').click();
-    await rv.getByTestId('walkthrough-finish').click();
-    await expect(rv.getByTestId('walkthrough-result')).toBeVisible();
+    await a11y(rv, 'rehearsal player');
+    await rv.getByRole('button', { name: 'Review & submit' }).click();
+    await rv.getByTestId('submit-exam').click();
+    await rv.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click();
+    await expect(rv.getByTestId('rehearsal-result')).toBeVisible();
+    await expect(rv.getByTestId('score-card')).toBeVisible();
     await shot(rv, 'w12-walkthrough-feedback');
-    expect((await pool.query(`select count(*)::int as n from public.attempts`)).rows[0].n).toBe(before);
+    expect((await pool.query(`select (select count(*) from public.attempts)::int + (select count(*) from public.responses)::int as n`)).rows[0].n).toBe(before);
   });
 
   await test.step('reviewer: Faculty perspective — fictional blocks, write controls disabled', async () => {

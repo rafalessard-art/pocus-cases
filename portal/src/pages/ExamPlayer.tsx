@@ -35,8 +35,25 @@ function fmtClock(ms: number) {
   return (h ? `${h}:${String(m).padStart(2, '0')}` : `${m}`) + `:${String(sec).padStart(2, '0')}`;
 }
 
-export function ExamPlayer() {
-  const { attemptId = '' } = useParams();
+/**
+ * Examination rehearsal for demonstration reviewers and the owner: the real player, fed by
+ * preview_exam_version, with nothing saved anywhere. Answers stay in this page; on submit they are
+ * graded by rehearse_exam (read-only, real scoring rules) and shown on the real result view.
+ */
+export function ExamRehearsal() {
+  const { versionId = '' } = useParams();
+  return <ExamPlayer rehearsalVersionId={versionId} />;
+}
+
+type Preview = {
+  title: string; instructions: string; time_limit_minutes: number | null;
+  items: { item_id: string; number: number; section: string | null; type: Item['type']; stem: string; points: number; options: Option[]; media: MediaRef[] }[];
+};
+
+export function ExamPlayer({ rehearsalVersionId }: { rehearsalVersionId?: string } = {}) {
+  const params = useParams();
+  const rehearsal = !!rehearsalVersionId;
+  const attemptId = rehearsal ? `rehearsal-${rehearsalVersionId}` : params.attemptId ?? '';
   const nav = useNavigate();
   const [data, setData] = useState<AttemptData | null>(null);
   const [error, setError] = useState<unknown>();
@@ -53,6 +70,8 @@ export function ExamPlayer() {
   const offset = useRef(0);
   const finishing = useRef(false);
   const tokenRef = useRef<string | null>(null);
+  const answersRef = useRef<Record<string, Ans>>({});
+  answersRef.current = answers;
 
   const finish = useCallback(
     async (reason: 'learner' | 'time' | 'server') => {
@@ -60,6 +79,13 @@ export function ExamPlayer() {
       finishing.current = true;
       setSubmitting(true);
       try {
+        if (rehearsal) {
+          // Grade in the database without storing anything, then show the real result view.
+          const result = await rpc('rehearse_exam', { p_exam_version: rehearsalVersionId, p_responses: answersRef.current });
+          queue.current?.close();
+          nav('/demo/result', { replace: true, state: { result, versionId: rehearsalVersionId, reason } });
+          return;
+        }
         if (reason !== 'server') {
           await queue.current?.flush();
           if (queue.current && queue.current.pendingCount > 0 && reason === 'learner') {
@@ -78,7 +104,7 @@ export function ExamPlayer() {
         setSubmitErr(e instanceof Error ? e.message : String(e));
       }
     },
-    [attemptId, nav],
+    [attemptId, nav, rehearsal, rehearsalVersionId],
   );
 
   // Load attempt + set up autosave
@@ -86,7 +112,20 @@ export function ExamPlayer() {
     let alive = true;
     (async () => {
       try {
-        const d = await rpc<AttemptData>('get_attempt', { p_attempt: attemptId });
+        let d: AttemptData;
+        if (rehearsal) {
+          const w = await rpc<Preview>('preview_exam_version', { p_exam_version: rehearsalVersionId });
+          const start = new Date();
+          d = {
+            id: attemptId, status: 'in_progress', title: w.title, instructions: w.instructions, attempt_no: 0,
+            started_at: start.toISOString(), server_now: start.toISOString(),
+            deadline_at: w.time_limit_minutes ? new Date(start.getTime() + w.time_limit_minutes * 60_000).toISOString() : null,
+            items: w.items.map((i) => ({ ...i, section: i.section ?? '', options: i.options ?? [], media: i.media ?? [] })),
+            responses: [],
+          };
+        } else {
+          d = await rpc<AttemptData>('get_attempt', { p_attempt: attemptId });
+        }
         if (!alive) return;
         if (d.status !== 'in_progress') {
           nav(`/exams/result/${attemptId}`, { replace: true });
@@ -104,7 +143,8 @@ export function ExamPlayer() {
         const q = new AutosaveQueue(
           {
             attemptId,
-            storage: (() => {
+            // A rehearsal keeps nothing, not even on this device.
+            storage: rehearsal ? null : (() => {
               try {
                 return window.localStorage;
               } catch {
@@ -112,11 +152,12 @@ export function ExamPlayer() {
               }
             })(),
             send: async (items: Answer[]) => {
+              if (rehearsal) return { status: 'in_progress' as const };
               const res = await rpc<{ status: 'in_progress' | 'submitted'; reason?: string }>('save_responses', { p_attempt: attemptId, p_items: items });
               return res;
             },
             beacon: (items: Answer[]) => {
-              if (!tokenRef.current) return;
+              if (rehearsal || !tokenRef.current) return;
               void fetch(`${supabaseUrl}/rest/v1/rpc/save_responses`, {
                 method: 'POST',
                 keepalive: true,
@@ -145,7 +186,7 @@ export function ExamPlayer() {
     return () => {
       alive = false;
     };
-  }, [attemptId, nav, finish]);
+  }, [attemptId, nav, finish, rehearsal, rehearsalVersionId]);
 
   // keep the current access token for keepalive beacons
   useEffect(() => {
@@ -249,14 +290,14 @@ export function ExamPlayer() {
     return (
       <div className="wrap narrow">
         <ErrorNote error={error} />
-        <p><Link to="/exams">← Back to examinations</Link></p>
+        <p><Link to={rehearsal ? '/' : '/exams'}>← Back to examinations</Link></p>
       </div>
     );
   }
   if (!data) return <Spinner label="Loading examination…" />;
 
-  const saveLabel =
-    save.s === 'saving' ? 'Saving…'
+  const saveLabel = rehearsal ? 'Rehearsal — nothing is saved or recorded'
+    : save.s === 'saving' ? 'Saving…'
       : save.s === 'offline' ? `Offline — ${save.pending} answer${save.pending === 1 ? '' : 's'} kept on this device`
         : save.s === 'error' ? 'Save failed — retrying'
           : save.s === 'saved' ? 'All answers saved'
@@ -273,7 +314,7 @@ export function ExamPlayer() {
       <header className="exam-bar">
         <div className="exam-bar-inner">
           <div className="exam-title">{data.title}</div>
-          <span className={`savestate ${save.s}`} role="status" aria-live="polite" data-testid="save-status">
+          <span className={`savestate ${rehearsal ? 'idle' : save.s}`} role="status" aria-live="polite" data-testid="save-status">
             <span className="dot" aria-hidden /> {saveLabel}
           </span>
           {remaining !== null && (
@@ -441,8 +482,8 @@ export function ExamPlayer() {
           body={
             <p>
               You have answered {answeredCount} of {items.length} questions
-              {items.length - answeredCount > 0 ? ` (${items.length - answeredCount} unanswered)` : ''}. After submitting you cannot change your
-              answers.
+              {items.length - answeredCount > 0 ? ` (${items.length - answeredCount} unanswered)` : ''}.{' '}
+              {rehearsal ? 'This is a rehearsal: you will see your result and the full review, and nothing is recorded.' : 'After submitting you cannot change your answers.'}
             </p>
           }
         />

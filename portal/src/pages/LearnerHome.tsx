@@ -85,7 +85,7 @@ export function ExamCard({ exam, onStarted }: { exam: MyExam; onStarted?: () => 
       <ErrorNote error={err} />
       <div className="row" style={{ marginTop: 14 }}>
         {exam.preview && (
-          <Link className="btn" to={`/demo/walkthrough/${exam.exam_version_id}`} data-testid="exam-walkthrough">Walk through (nothing recorded)</Link>
+          <Link className="btn" to={`/demo/exam/${exam.exam_version_id}`} data-testid="exam-walkthrough">Sit it as a rehearsal (nothing recorded)</Link>
         )}
         {!exam.preview && exam.state === 'available' && (
           <WriteButton className="btn" onClick={() => setConfirm(true)} disabled={busy}>

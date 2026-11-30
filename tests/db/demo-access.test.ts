@@ -378,6 +378,8 @@ describe('read-only enforcement: direct API sweep as a reviewer', () => {
       // WP3 reviewer views: fictional blocks and residents, the configuration template, the
       // demonstration walkthrough's not-found note for other questions
       'itar_blocks', 'demo_fixture_learners', 'iter_template_for', 'question_issues',
+      // examination rehearsal: lists reviewer-visible examinations only (exam-rehearsal.test.ts)
+      'rehearsal_exams',
     ]);
     const unexpected = [...new Set(answered)].filter((f) => !allowed.has(f));
     expect(unexpected).toEqual([]);

@@ -95,6 +95,8 @@ export const READ_RPCS = new Set([
   'itar_blocks', 'itar_block_overview', 'rotation_block_overview', 'rotation_status', 'itar_workspace', 'iter_template_for',
   'learner_report', 'exam_report', 'exam_version_issues', 'question_issues', 'staff_attempt_detail', 'evidence_due_for_deletion',
   'preview_exam_version', 'demo_fixture_learners', 'can_read_exam_media', 'can_read_evidence',
+  // examination rehearsal: read-only grading of answers held in the browser (writes nothing)
+  'rehearsal_exams', 'rehearse_exam',
 ]);
 /** The one write a reviewer may make. */
 export const READ_ONLY_ALLOWED_WRITES = new Set(['submit_feedback']);

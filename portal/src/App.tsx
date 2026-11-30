@@ -1,17 +1,17 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { Layout, TopNav } from './components/Layout';
 import { Spinner } from './components/ui';
 import { isAdmin, isReviewer, isStaff, useAuth } from './lib/auth';
 import { useView } from './lib/viewMode';
 import { configured } from './lib/supabase';
 import { Curriculum } from './pages/Curriculum';
-import { ExamPlayer } from './pages/ExamPlayer';
+import { ExamPlayer, ExamRehearsal } from './pages/ExamPlayer';
 import { ExamsList, LearnerHome } from './pages/LearnerHome';
 import { Login } from './pages/Login';
 import { MfaChallenge } from './pages/Mfa';
-import { Result } from './pages/Result';
-import { DemoWalkthrough, ReviewerHome } from './pages/Demo';
+import { RehearsalResult, Result } from './pages/Result';
+import { ReviewerHome } from './pages/Demo';
 // Staff-only screens are split into separate chunks so learners never download them.
 const AdminHome = lazy(() => import('./pages/admin/AdminHome').then((m) => ({ default: m.AdminHome })));
 const ExamsAdmin = lazy(() => import('./pages/admin/Exams').then((m) => ({ default: m.ExamsAdmin })));
@@ -65,6 +65,12 @@ function Home() {
   return isStaff(profile) ? <Navigate to="/faculty" replace /> : <LearnerHome />;
 }
 
+/** The WP3 walkthrough became the real exam player in rehearsal mode; keep old links working. */
+function WalkthroughRedirect() {
+  const { versionId = '' } = useParams();
+  return <Navigate to={`/demo/exam/${versionId}`} replace />;
+}
+
 /** Review build connected to the wrong database (see lib/environment.ts): sign out and show nothing else. */
 function WrongEnvironment() {
   const { signOut } = useAuth();
@@ -109,10 +115,12 @@ export function App() {
       <Route element={<RequireAuth />}>
         {/* the exam player is full-screen, without the site nav */}
         <Route path="/exams/attempt/:attemptId" element={<ExamPlayer />} />
+        <Route path="/demo/exam/:versionId" element={<ExamRehearsal />} />
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="/account" element={<Suspense fallback={<Spinner />}><AccountSecurity /></Suspense>} />
-          <Route path="/demo/walkthrough/:versionId" element={<DemoWalkthrough />} />
+          <Route path="/demo/result" element={<RehearsalResult />} />
+          <Route path="/demo/walkthrough/:versionId" element={<WalkthroughRedirect />} />
           <Route element={<RequireAuth role="learner" />}>
             <Route path="/curriculum" element={<Curriculum />} />
             <Route path="/exams" element={<ExamsList />} />
