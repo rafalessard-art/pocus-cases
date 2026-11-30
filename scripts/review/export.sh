@@ -22,7 +22,7 @@ BK=$(ls -1d "$VOL"/hosted/*/ 2>/dev/null | sort | tail -1); BK=${BK%/}
 echo "backup: $(basename "$BK")"
 mkdir -p "$VOL/review-content" && chmod 700 "$VOL/review-content"
 EXCL="$VOL/review-content/exclusions.json"
-[ -f "$EXCL" ] || { printf '{\n  "media_keys": {},\n  "question_keys": {}\n}\n' > "$EXCL"; chmod 600 "$EXCL"; }
+[ -f "$EXCL" ] || { printf '{\n  "media_keys": {},\n  "question_keys": {},\n  "corrections": {}\n}\n' > "$EXCL"; chmod 600 "$EXCL"; }
 
 echo "→ 1. restoring the backup into the disposable, localhost-only stack…"
 bash scripts/ops/restore-test.sh --keep "$BK"
@@ -39,6 +39,7 @@ OUT="$VOL/review-content/$(date +%Y-%m-%d-%H%M)"
 echo "→ 3. exporting…"
 SOURCE_DB_URL=$SRC BACKUP_DIR="$BK" OUT_DIR="$OUT" EXCLUDE_FILE="$EXCL" node scripts/review/export-content.mjs --exam "$EXAM" $CONVERT
 echo
-echo "Review the decisions above. To leave out more media (e.g. unresolved provenance), add their keys to"
-echo "  $EXCL   (\"media_keys\": {\"KEY\": \"reason\"})"
+echo "Review the decisions above. In $EXCL you can"
+echo "  - correct a medium's text for the review copy only:   \"corrections\": {\"KEY\": {\"description\": \"…\"}}"
+echo "  - leave out a medium (and its questions) if you decide to: \"media_keys\": {\"KEY\": \"reason\"}"
 echo "and run this again. The bundle to import is: $OUT"

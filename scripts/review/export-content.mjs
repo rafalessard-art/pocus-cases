@@ -62,6 +62,10 @@ try {
   const excl = EXCLUDE_FILE && existsSync(EXCLUDE_FILE) ? JSON.parse(readFileSync(EXCLUDE_FILE, 'utf8')) : {};
   const exclMedia = excl.media_keys ?? {};
   const exclQuestions = excl.question_keys ?? {};
+  // Owner-approved metadata corrections for the REVIEW COPY only (the source is never changed),
+  // e.g. { "corrections": { "PT-44-loop": { "description": "…" } } }. Text fields of media only.
+  const corrections = excl.corrections ?? {};
+  const CORRECTABLE = ['title', 'description', 'source', 'attribution', 'license'];
 
   // ---- the examination version ------------------------------------------------------------------
   const [exam] = await q(`select * from public.exams where id = $1`, [examId]);
@@ -80,6 +84,16 @@ try {
   const qvm = await q(`select * from public.question_version_media where question_version_id = any($1) order by question_version_id, position`, [qvIds]);
   const mvs = Object.fromEntries((await q(`select * from public.media_versions where id = any($1)`, [qvm.map((x) => x.media_version_id)])).map((x) => [x.id, x]));
   const mas = Object.fromEntries((await q(`select * from public.media_assets where id = any($1)`, [Object.values(mvs).map((x) => x.asset_id)])).map((x) => [x.id, x]));
+  const corrected = [];
+  for (const a of Object.values(mas)) {
+    const c = corrections[a.media_key];
+    if (!c) continue;
+    for (const [field, value] of Object.entries(c)) {
+      if (!CORRECTABLE.includes(field) || typeof value !== 'string') throw new Error(`correction for ${a.media_key}: ${field} cannot be corrected`);
+      a[field] = value;
+      corrected.push(`${a.media_key}: ${field}`);
+    }
+  }
   const manifest = existsSync(path.join(BACKUP_DIR, 'MANIFEST.json')) ? JSON.parse(readFileSync(path.join(BACKUP_DIR, 'MANIFEST.json'), 'utf8')) : { files: [] };
   const backupSha = Object.fromEntries((manifest.files ?? []).map((f) => [f.key, f.sha256]));
 
@@ -219,6 +233,7 @@ try {
   L.push(`Examination version ${ver.version} (${ver.status}) · questions in source ${items.length} · included ${keptItems.length} · excluded ${items.length - keptItems.length}`);
   L.push(`Media used by the examination ${Object.keys(mvs).length} · included ${outMv.length} · excluded ${Object.values(mediaDecision).filter((d) => !d.include).length}`);
   L.push(`Faculty review notes blanked: ${blankedNotes} · authors removed (re-assigned to the review owner on import)`);
+  L.push(`Metadata corrected in the review copy only (source unchanged): ${corrected.length ? corrected.join('; ') : 'none'}`);
   L.push('');
   L.push('EXCLUDED MEDIA (and the questions that use them)');
   for (const [id, d] of Object.entries(mediaDecision).filter(([, d]) => !d.include)) {

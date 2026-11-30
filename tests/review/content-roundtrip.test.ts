@@ -92,6 +92,9 @@ run('selective examination export/import (synthetic content, US schema → revie
       await src.query(`insert into public.exam_items (exam_version_id, position, question_version_id) values ($1, $2, $3)`, [ver, pos++, qv]);
     }
     writeFileSync(path.join(work, 'exclusions.json'), JSON.stringify({ media_keys: { UNCERTAIN: 'provenance unresolved' } }));
+    // the same media with an owner-approved description correction: included, source unchanged
+    writeFileSync(path.join(work, 'corrected.json'), JSON.stringify({
+      media_keys: { UNCERTAIN: 'provenance unresolved' }, corrections: { 'HAS-ID': { description: 'Subcostal view, no on-screen identifiers.' } } }));
 
     // target: review settings and one owner
     await dst.query(`update public.deployment_settings set environment = 'review', demo_access_enabled = true`);
@@ -133,6 +136,19 @@ run('selective examination export/import (synthetic content, US schema → revie
     const m = JSON.parse(readFileSync(path.join(work, 'bundle', 'MANIFEST.json'), 'utf8'));
     expect(m.media.map((x: any) => x.storage_path).some((p: string) => p.endsWith('-h264.mp4'))).toBe(true);
     expect(readdirSync(path.join(work, 'bundle'))).toEqual(expect.arrayContaining(['content.json', 'MANIFEST.json', 'DECISIONS.txt', 'SHA256SUMS', 'files']));
+  });
+
+  it('applies an owner-approved description correction to the review copy only', async () => {
+    const r = script('export-content.mjs', ['--exam', examId], {
+      SOURCE_DB_URL: SRC!, BACKUP_DIR: path.join(work, 'backup'), OUT_DIR: path.join(work, 'bundle-corrected'), EXCLUDE_FILE: path.join(work, 'corrected.json'),
+    });
+    const d = readFileSync(path.join(work, 'bundle-corrected', 'DECISIONS.txt'), 'utf8');
+    expect(d, r.out).toMatch(/Metadata corrected in the review copy only \(source unchanged\): HAS-ID: description/);
+    expect(d).not.toMatch(/HAS-ID v1:/);
+    const c = JSON.parse(readFileSync(path.join(work, 'bundle-corrected', 'content.json'), 'utf8'));
+    expect(c.tables.media_assets.find((a: any) => a.media_key === 'HAS-ID').description).toBe('Subcostal view, no on-screen identifiers.');
+    const [{ description }] = (await src.query(`select description from public.media_assets where media_key = 'HAS-ID'`)).rows;
+    expect(description).toBe('from clip 20261102345');
   });
 
   it('imports into the review database with every relationship and file intact', async () => {

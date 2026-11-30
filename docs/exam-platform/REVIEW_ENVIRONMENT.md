@@ -54,7 +54,9 @@ Both steps run on the Mac. The bundle lives only in the encrypted image. The sou
      - questions whose text looks like an identifier (the `assert_no_identifiers` patterns), or that have no key.
    - It **removes** every author and blanks faculty review notes.
    - **Video:** videos that are not Apple-compatible H.264 are reported. With ffmpeg installed (`brew install ffmpeg`, free), they are re-encoded at visually lossless quality (CRF 16, same size and frame rate). H.264 files are copied untouched.
-   - `DECISIONS.txt` (keys, positions and reasons only) lists what was left out, so you can decide: authorize or correct the asset, replace it, or leave the question out. Edit the exclusion file and run again; every run is a new bundle.
+   - **Not grounds for exclusion on their own:** an empty licence field, another institution as the origin, or a photograph of a person. The export excludes only on the reasons above, plus anything you list yourself.
+   - **Corrections:** the same file's `corrections` replaces a medium's text fields (title, description, source, attribution, licence) **in the review copy only**, for example to drop an archive clip number from a description. The US portal is not changed.
+   - `DECISIONS.txt` (keys, positions and reasons only) lists what was left out and any corrections applied, so you can decide: correct the text, authorize the asset, replace it, or leave the question out. Edit the file and run again; every run is a new bundle.
 2. **Import:** `bash scripts/review/import.sh <review-project-ref> <bundle>`, after your review account exists.
    - It keeps every id and relationship (question → version → key → media version → file).
    - It re-maps the course, makes you the author, and imports the exam **as a draft**. Publishing the real exam, even to fictional residents, is a separate decision.
