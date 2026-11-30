@@ -226,6 +226,9 @@ try {
     L.push(`  ${d.key} v${d.version}: ${d.reasons.join('; ')} → questions: ${[...new Set(users)].join(', ')}`);
   }
   L.push('');
+  L.push('INCLUDED MEDIA (check that each has clear provenance; add any that does not to the exclusion file)');
+  L.push(`  ${outMv.map((m) => mediaDecision[m.id].key).sort().join(', ') || '(none)'}`);
+  L.push('');
   L.push('EXCLUDED QUESTIONS');
   for (const it of items.filter((i) => !qvDecision[i.question_version_id].include)) {
     const d = qvDecision[it.question_version_id];

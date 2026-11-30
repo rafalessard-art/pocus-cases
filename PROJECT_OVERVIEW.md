@@ -12,7 +12,15 @@
 - **Next:** read-only reviewer access for the two administrators: a shared demonstration code, Resident / Faculty / Admin perspectives, in-app feedback, and fictional data only.
   - **WP2 complete and validated locally, not yet live:** sign-in with a password plus an authenticator app for your own account, and the database foundation for read-only reviewer access (branch `wp/2-owner-auth-demo-access`).
   - **WP3 approved by you (Nov 25) as complete for local development**, validated locally, not yet live (branch `wp/3-reviewer-experience`, not deployed): reviewer sign-in with a name and the shared code; Resident / Faculty / Admin perspectives over fictional data; read-only screens with disabled write controls; a demonstration exam walkthrough that records nothing; in-app feedback with an owner inbox; your own "Demonstration access" page and "Preview as reviewer". Dependencies updated (0 known vulnerabilities). In-app feedback is the approved reviewer feedback channel (Nov 25). See [DEMO_ACCESS](docs/exam-platform/DEMO_ACCESS.md).
-  - **Now: WP4, re-scoped Nov 30 to the minimum for a safe reviewer release.** ✅ Encrypted backups, and a restore test (COMPLETE). ✅ Free-plan eligibility checked: the second free Supabase project is available; Canada (Central) is a documented region; Vercel Hobby protects deployments and allows one Shareable Link; Hobby eligibility for this unpaid prototype is the owner's call. ✅ The separate Canadian review environment is prepared locally (fail-closed build and runtime checks, provisioning script, release check, runbook `docs/exam-platform/REVIEW_ENVIRONMENT.md`). **Next: WP4B**, one owner approval per hosted step: create the project, provision it, set up Auth, deploy the Edge Function, the `review` branch. Then **WP4C** acceptance and **WP5** access. US-portal items (its migration, MFA, SMTP, PT-44) proceed independently and don't gate the reviewer release; the second backup copy is due Dec 1.
+  - **Now: WP4, scope revised Nov 30 by Rafa.** The Canadian reviewer environment becomes a representative demonstration: the real POCUS curriculum, learning cases and **post-test** (questions, keys, explanations, authorized de-identified media), with fictional residents and records. Read-only; feedback is the only write. Done so far:
+    - ✅ backups and a restore test;
+    - ✅ free-plan eligibility checked;
+    - ✅ fail-closed review build;
+    - ✅ **exam rehearsal**: the real exam player and result view with nothing stored;
+    - ✅ **selective export/import** of the post-test from the encrypted backup, with exclusions reported for decision;
+    - ✅ release check that verifies the intended exam.
+
+    **Next:** run the export on the Mac to get the decisions report. Then WP4B, one approval per hosted step (A1–A6), then WP4C acceptance and WP5 access. The US portal is unchanged. The second backup copy is due Dec 1.
 - **Infrastructure:** free plans only for now (Supabase Free, Vercel Hobby). The existing US project stays the development demo; a second, Canadian project is planned for stakeholder review.
 - **Data:** fictional residents only. Nothing is merged to `main`, and no real learners are enrolled.
 
@@ -87,6 +95,16 @@ How each loop is done: you export an MP4 from QPath. Claude blacks out the burne
 
 ## What Claude changed most recently
 
+- **Nov 30 (evening) — the real post-test in the reviewer environment (local only, nothing hosted created):**
+  - **exam rehearsal:** reviewers and the owner sit any reviewer-visible exam in the real exam player and see the real result view. Answers stay in the browser; `rehearse_exam` grades them read-only with the real scoring rules. No attempt, response or score is stored. This replaces the simplified walkthrough, and old links redirect;
+  - **selective export/import** (`scripts/review/export.sh`, `import.sh`):
+    - the export reads one exam from a localhost-only restore of the encrypted backup, never the US project;
+    - it excludes, with reasons, media that are unauthorized, not de-identified, owner-excluded (provenance) or carry identifier-like text, together with the questions using them;
+    - it blanks faculty review notes and authors, and converts non-H.264 video at CRF 16;
+    - the import keeps every relationship, imports the exam as a draft, verifies each file by checksum and rolls back on any failure;
+  - **release check:** `--manifest` confirms the intended exam, keys, media and files are present and nothing else is;
+  - **CLAUDE.md** demonstration rule updated to your approval;
+  - **tests:** typecheck; 75 unit; 143 database (6 new rehearsal tests); a 4-test export/import round trip from the US schema with synthetic content.
 - **Nov 30 — WP4 re-scoped; review environment prepared (local only, nothing hosted created):**
   - **review build fails closed:** the `review` branch build stops unless its variables point at a hosted project other than the US one, with that project's own key, demonstration sign-in on, and Preview only. After sign-in, the portal signs the person out if the database isn't a `review` database;
   - **`scripts/review/provision.sh`:** builds the Canadian project from the migrations, then adds the settings, the owner invitation and fictional content. It refuses the US project and anything but the Canada (Central) pooler;

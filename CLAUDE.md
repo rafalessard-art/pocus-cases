@@ -36,7 +36,8 @@ New or changed educational and assessment workflows; faculty verification; rotat
 - Describing the portal as an approved institutional system.
 
 ## Demonstration environment
-- Fictional data only. Reviewer (demonstration-code) access is read-only and enforced in the database; perspectives change the view, never permissions.
+- Fictional people and records only. In the separate Canadian review environment, the owner has also approved the real POCUS post-test (questions, answer keys, explanations) and its authorized, de-identified media, brought in only through `scripts/review/export.sh` / `import.sh` (Nov 30, 2026). Never the US database wholesale, real learners, sign-in accounts, private documents, or media with unresolved authorization or provenance.
+- Reviewer (demonstration-code) access is read-only and enforced in the database; perspectives change the view, never permissions. Exam rehearsals store nothing.
 - Never create, display, log, commit or send demonstration codes. Rafa generates and distributes them.
 - The stable reviewer build changes only through a release Rafa approves; keep it working while development continues.
 - Reviewers see only exams and media marked reviewer-visible.

@@ -17,9 +17,9 @@ Demonstration sign-in is compiled only into builds with `VITE_DEMO_ACCESS=true`,
 
 | | Reviewer |
 |---|---|
-| Read | Fictional people and blocks (`is_fixture`), the demonstration exam and its media (`reviewer_visible`), course content and configuration (requirements, scan categories, ITER template, retention setting) |
+| Read | Fictional people and blocks (`is_fixture`), every exam and medium marked reviewer-visible (`reviewer_visible`): the synthetic DEMO exam and, in the review environment, the owner-approved POCUS post-test with its keys, explanations and authorized media; course content and configuration (requirements, scan categories, ITER template, retention setting) |
 | Write | **Only feedback** (`submit_feedback`) |
-| Never | Real people or blocks, any exam or media not marked reviewer-visible (the departmental post-test, its answer keys and media with unresolved provenance), invitations, the audit log, access codes, other reviewers' grants or feedback |
+| Never | Real people or blocks, any exam or media not marked reviewer-visible (including media with unresolved provenance), invitations, the audit log, access codes, other reviewers' grants or feedback |
 
 Everything is enforced in the database (row-level security and the read functions); the interface only mirrors it.
 
@@ -31,9 +31,15 @@ The perspective bar offers **Resident** (choose a fictional resident), **Faculty
 - **Faculty** and **Admin** reuse the normal screens. Reviewers see fictional blocks and the demonstration exam only; write controls are disabled with an explanation.
 - Viewing never changes data: for reviewers and previews, the read functions skip the clean-up that would otherwise close overdue exam attempts.
 
-### Examination walkthrough
+### Examination rehearsal
 
-The walkthrough steps through the demonstration exam (synthetic questions using simulator loops) and then shows the result and full-review feedback. Answers stay in the browser page: no attempt is created and no result changes. It works only for exams marked reviewer-visible.
+A reviewer (or the owner) can sit any reviewer-visible exam in the **real exam player**: timer, question navigator, flags, the review screen and the confirmation. They then see the **real result view**: score, domains, objectives, and every question with its key and explanation.
+- Answers stay in the browser page: there is no autosave and nothing is kept on the device.
+- On submit, `rehearse_exam` grades them with the same rules as a real attempt (`score_item`, the same breakdown). It is a read-only function.
+- No attempt, response or score is stored, and no result changes.
+- The result notes what residents would actually see under the exam's feedback policy.
+
+`rehearsal_exams()` lists what can be rehearsed. Old walkthrough links redirect to the rehearsal.
 
 ### Feedback
 
