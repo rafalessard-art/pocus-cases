@@ -65,7 +65,6 @@ BK=${BK%/}
 for f in roles.sql schema.sql data.sql MANIFEST.json SHA256SUMS; do
   [ -f "$BK/$f" ] || { echo "ABORT: $BK has no $f"; exit 1; }
 done
-[ -f "$BK/auth-storage-data.sql" ] || [ -f "$BK/auth-data.sql" ] || { echo "ABORT: $BK has no sign-in data dump"; exit 1; }
 echo "backup: $BK"
 echo "→ checking the backup files against SHA256SUMS…"
 (cd "$BK" && shasum -a 256 -c SHA256SUMS --quiet) || { echo "ABORT: the backup files do not match their checksums"; exit 1; }
@@ -151,8 +150,10 @@ CONTAINER="supabase_db_$PID"
 docker ps --format '{{.Names}}' | grep -qx "$CONTAINER" || fail_exposure "container $CONTAINER not running"
 
 LOG="$OUT/restore.log"
-echo "→ restoring roles, schema and application data (one transaction)…"
-if { cat "$BK/roles.sql" "$BK/schema.sql"; echo "SET session_replication_role = replica;"; cat "$BK/data.sql"; } \
+echo "→ restoring roles, schema and application data (one transaction; sign-in and file rows are handled next)…"
+# data.sql, as the CLI writes it, also contains the auth and storage rows; they are restored separately
+# below, table by table, so that service-managed and short-lived tables are never loaded.
+if { cat "$BK/roles.sql" "$BK/schema.sql"; echo "SET session_replication_role = replica;"; node scripts/ops/dump-split.mjs without "$BK/data.sql" auth,storage; } \
    | docker exec -i "$CONTAINER" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 --single-transaction -q >"$LOG" 2>&1; then
   APP=ok
 else

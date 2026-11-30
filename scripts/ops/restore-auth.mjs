@@ -19,6 +19,7 @@ import pg from 'pg';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { chunks } from './dump-split.mjs';
 
 const { BK, OUT, T_DB, T_API, T_KEY, T_ANON, CONTAINER, AUTH_MODE = 'restore' } = process.env;
 if (CONTAINER !== 'supabase_db_pocus-restore-test') throw new Error('not the disposable container');
@@ -30,44 +31,7 @@ const AUTH_ONLY = new Set(['auth.users', 'auth.identities', 'auth.mfa_factors'])
 const lines = [];
 const say = (s) => lines.push(s);
 
-/** Split a pg_dump data file into per-table chunks (INSERT statements or COPY blocks). */
-function chunks(text) {
-  const out = new Map();
-  const add = (t, s) => out.set(t, (out.get(t) ?? '') + s + '\n');
-  let i = 0;
-  while (i < text.length) {
-    // skip blank lines and comments between statements
-    if (text[i] === '\n' || text[i] === ' ' || text[i] === '\t' || text[i] === '\r') { i += 1; continue; }
-    if (text.startsWith('--', i)) { const e = text.indexOf('\n', i); i = e < 0 ? text.length : e + 1; continue; }
-    const head = text.slice(i, i + 300);
-    const copy = head.match(/^COPY\s+"?(\w+)"?\."?(\w+)"?\s[^\n]*FROM stdin;\n/i);
-    if (copy) {
-      const end = text.indexOf('\n\\.\n', i);
-      const stop = end < 0 ? text.length : end + 4;
-      add(`${copy[1]}.${copy[2]}`, text.slice(i, stop));
-      i = stop;
-      continue;
-    }
-    // a statement: read to the ';' that ends it, outside single quotes
-    let j = i, q = false;
-    for (; j < text.length; j += 1) {
-      const c = text[j];
-      if (c === "'") q = !q; // '' inside a string toggles twice
-      else if (c === ';' && !q) break;
-    }
-    const stmt = text.slice(i, j + 1);
-    const ins = stmt.match(/^INSERT\s+INTO\s+"?(\w+)"?\."?(\w+)"?/i);
-    if (ins) add(`${ins[1]}.${ins[2]}`, stmt);
-    else add('(other)', stmt);
-    i = j + 1;
-  }
-  return out;
-}
 
-function rows(chunk) {
-  if (/^COPY/i.test(chunk)) return Math.max(0, chunk.split('\n').length - 3);
-  return (chunk.match(/^INSERT\s+INTO/gim) ?? []).length;
-}
 
 /** Run SQL in the disposable database container; return a value-free error summary. */
 function psql(sql, table) {
@@ -80,9 +44,11 @@ function psql(sql, table) {
 }
 
 const manifest = JSON.parse(readFileSync(join(BK, 'MANIFEST.json'), 'utf8'));
-const files = ['auth-data.sql', 'storage-data.sql', 'auth-storage-data.sql'].map((f) => join(BK, f)).filter(existsSync);
+// One source per table, never two: data.sql (as the Supabase CLI writes it) also holds the auth and
+// storage rows, so a dedicated auth/storage dump wins and data.sql is used only for what it lacks.
+const files = ['auth-data.sql', 'storage-data.sql', 'auth-storage-data.sql', 'data.sql'].map((f) => join(BK, f)).filter(existsSync);
 const all = new Map();
-for (const f of files) for (const [t, s] of chunks(readFileSync(f, 'utf8'))) all.set(t, (all.get(t) ?? '') + s);
+for (const f of files) for (const [t, s] of chunks(readFileSync(f, 'utf8'))) if (!all.has(t)) all.set(t, s);
 
 say(`Authentication recovery (${AUTH_MODE === 'fallback' ? 'FALLBACK procedure: new accounts with the same ids' : 'restore of sign-in tables'})`);
 const restored = {}, failed = {};
@@ -104,8 +70,8 @@ for (const t of FALLBACK ? [] : RESTORE) {
   if (want !== undefined && got !== want) { failed[t] = `row count ${got}, backup ${want}`; say(`  ${t}: FAILED — restored ${got} row(s), backup has ${want}`); }
   else say(`  ${t}: restored ${got} row(s)${want !== undefined ? ' (matches the backup)' : ''}`);
 }
-const skipped = FALLBACK ? [] : [...all.keys()].filter((t) => t !== '(other)' && !RESTORE.includes(t) && rows(all.get(t)) > 0);
-if (skipped.length) say(`  skipped on purpose (service-managed or short-lived): ${skipped.map((t) => `${t} (${rows(all.get(t))})`).join(', ')}`);
+const skipped = FALLBACK ? [] : [...all.keys()].filter((t) => /^(auth|storage)\./.test(t) && !RESTORE.includes(t));
+if (skipped.length) say(`  skipped on purpose (service-managed or short-lived): ${skipped.join(', ')}`);
 
 const db = new pg.Client({ connectionString: T_DB });
 await db.connect();

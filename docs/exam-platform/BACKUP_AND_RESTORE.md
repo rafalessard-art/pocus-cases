@@ -26,7 +26,8 @@ cd ~/pocus-portal && bash scripts/ops/restore-test.sh
    through each of the Mac's own network addresses. Any port reachable beyond 127.0.0.1 stops the
    test and removes the empty stack. (The address probe runs from the same Mac; it proves the ports
    are not bound to network interfaces, which is what another device would need.)
-2. **Application data**: roles, schema and data in one transaction; every application table's row
+2. **Application data**: roles, schema and data in one transaction (the CLI's `data.sql` also
+   contains the auth and storage rows; those are filtered out here and handled in steps 3–4); every application table's row
    count is compared with the backup manifest.
 3. **Stored files**: bucket and object rows restored; every file uploaded and read back with its
    SHA-256 compared with the manifest.
@@ -46,6 +47,12 @@ cd ~/pocus-portal && bash scripts/ops/restore-test.sh
 The report gives four separate results (application data, stored files, authentication recovery,
 fallback drill) and an overall **COMPLETE**, **PARTIAL** or **NOT RESTORABLE AS IS**. A content-free
 copy goes to `~/pocus-portal/.wp4/`.
+
+Why the first test reported sign-in restore as FAILED (diagnosed 2026-11-26): `data.sql` already
+contained the auth and storage rows, so the accounts were restored in the first pass and the second
+pass (`auth-storage-data.sql`) collided with them (`users_pkey` duplicate) and was rolled back. No
+account was lost; the report was wrong to call it a failure, and the first pass had also loaded
+sessions and refresh tokens. Both are corrected: each table now has exactly one source.
 
 ## Account recovery
 
