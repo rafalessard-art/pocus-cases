@@ -91,12 +91,12 @@ node -e '
       .replace(/^project_id = .*/, `project_id = "${process.argv[1]}"`)
       .replace(/^(\s*(?:port|shadow_port|smtp_port|pop3_port) = )543(\d\d)\b/, (_, a, b) => a + "553" + b)
       .replace(/^(\s*inspector_port = )8083\b/, (_, a) => a + "8093");
-    if (/^enabled = true/.test(l) && ["auth.hook.before_user_created", "edge_runtime", "analytics", "db.seed", "studio", "inbucket"].includes(sec)) l = "enabled = false";
+    if (/^enabled = true/.test(l) && ["auth.hook.before_user_created", "edge_runtime", "analytics", "db.seed", "studio", "inbucket", "local_smtp"].includes(sec)) l = "enabled = false";
     out.push(l);
   }
   fs.writeFileSync(process.argv[2], out.join("\n"));
 ' "$PID" "$WORK/supabase/config.toml"
-grep -qE '\b543[0-9]{2}\b' "$WORK/supabase/config.toml" && { echo "ABORT: development ports still present in the restore config"; exit 1; }
+grep -vE '^[[:space:]]*#' "$WORK/supabase/config.toml" | grep -qE '\b543[0-9]{2}\b' && { echo "ABORT: development ports still present in the restore config"; exit 1; }
 
 echo "→ creating a Docker network that publishes ports on 127.0.0.1 only…"
 docker network inspect "$NET" >/dev/null 2>&1 \
