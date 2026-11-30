@@ -86,7 +86,24 @@ try {
     ready = r.status !== 404;
     if (!ready) await new Promise((res) => setTimeout(res, 1000));
   }
-  say(`  API schema reloaded after the restore: ${ready ? 'yes' : 'NO (portal functions not visible to the API)'}`);
+  say(`  API layer serves the restored portal functions: ${ready ? 'yes' : 'NO'}`);
+  if (!ready) {
+    // Content-free facts for diagnosis: does the function exist, and may the API roles use it?
+    const f = (await db.query(`select
+        (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public')::int as public_functions,
+        (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'my_access')::int as my_access,
+        has_schema_privilege('authenticated', 'public', 'usage') as auth_schema_usage,
+        has_schema_privilege('anon', 'public', 'usage') as anon_schema_usage,
+        (select bool_or(has_function_privilege('authenticated', p.oid, 'execute')) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'my_access') as auth_exec,
+        (select coalesce(string_agg(split_part(c, '=', 1), ','), '') from pg_roles r, unnest(r.rolconfig) c where r.rolname = 'authenticator') as authenticator_settings,
+        (select count(*) from pg_event_trigger where evtname like 'pgrst%')::int as reload_triggers`)).rows[0];
+    say(`    diagnosis: public functions ${f.public_functions} · my_access present ${f.my_access} · schema usage authenticated/anon ${f.auth_schema_usage}/${f.anon_schema_usage} · execute ${f.auth_exec} · authenticator settings [${f.authenticator_settings}] · reload triggers ${f.reload_triggers}`);
+    const logs = spawnSync('docker', ['logs', '--since', '15m', 'supabase_rest_pocus-restore-test'], { encoding: 'utf8' });
+    const errs = `${logs.stdout}\n${logs.stderr}`.split('\n').filter((l) => /error|fail|schema cache|could not|listen/i.test(l))
+      .map((l) => l.replace(/'[^']*'/g, "'…'").replace(/"[^"]{40,}"/g, '"…"').slice(0, 180)).slice(-12);
+    say(`    API log lines mentioning errors or the schema cache: ${errs.length}`);
+    for (const l of errs) say(`      ${l}`);
+  }
   // Fallback procedure (and safety net): any portal profile without an account gets one with the same id.
   const missing = (await db.query(`select p.id, p.email from public.profiles p left join auth.users u on u.id = p.id where u.id is null`)).rows;
   let recreated = 0;
@@ -105,7 +122,7 @@ try {
   const profiles = (await db.query(`select p.id, p.email, p.role::text as role from public.profiles p where p.active`)).rows;
   const orphans = (await db.query(`select count(*)::int as n from public.profiles p left join auth.users u on u.id = p.id where u.id is null`)).rows[0].n;
   const factors = (await db.query(`select count(*)::int as n from auth.mfa_factors where status = 'verified'`).catch(() => ({ rows: [{ n: 0 }] }))).rows[0].n;
-  let usable = 0, linked = 0;
+  let usable = 0, linked = 0, apiLinked = 0;
   const problems = [];
   const headers = { apikey: T_KEY, 'content-type': 'application/json', ...(T_KEY.startsWith('eyJ') ? { Authorization: `Bearer ${T_KEY}` } : {}) };
   for (const p of profiles) {
@@ -117,15 +134,30 @@ try {
     const vj = vr.ok ? await vr.json() : null;
     if (!vj?.access_token || vj.user?.id !== p.id) { problems.push(`sign-in: HTTP ${vr.status}${vj?.user && vj.user.id !== p.id ? ' (different account id)' : ''}`); continue; }
     usable += 1;
-    const rr = await fetch(`${T_API}/rest/v1/rpc/my_access`, { method: 'POST', headers: { apikey: T_ANON, Authorization: `Bearer ${vj.access_token}`, 'content-type': 'application/json' }, body: '{}' });
-    const acc = await rr.json().catch(() => null);
-    // profile_role proves the account resolves to its own portal record; an admin still needs the
-    // authenticator (aal2) before the role is active, which this check deliberately does not bypass.
-    if (rr.ok && acc?.profile_role === p.role) linked += 1;
-    else problems.push(`portal record after sign-in: ${acc?.profile_role ?? 'none'} (expected ${p.role}; HTTP ${rr.status}${!rr.ok ? ` ${acc?.code ?? ''}` : ''})`);
+    // The token Auth issued for this sign-in, evaluated by the database exactly as the API would:
+    // its claims become request.jwt.claims for the 'authenticated' role. profile_role proves the
+    // account resolves to its own portal record; an admin still needs the authenticator (aal2)
+    // before the role is active, which this check deliberately does not bypass.
+    const claims = Buffer.from(vj.access_token.split('.')[1], 'base64url').toString('utf8');
+    let acc = null;
+    await db.query('begin');
+    try {
+      await db.query('set local role authenticated');
+      await db.query(`select set_config('request.jwt.claims', $1, true)`, [claims]);
+      acc = (await db.query('select public.my_access() as a')).rows[0].a;
+    } catch (e) { problems.push(`portal record check: ${String(e.message).replace(/'[^']*'/g, "'…'").slice(0, 120)}`); }
+    await db.query('rollback');
+    if (acc?.profile_role === p.role) linked += 1;
+    else if (acc) problems.push(`portal record after sign-in: ${acc.profile_role ?? 'none'} (expected ${p.role})`);
+    if (ready) {
+      const rr = await fetch(`${T_API}/rest/v1/rpc/my_access`, { method: 'POST', headers: { apikey: T_ANON, Authorization: `Bearer ${vj.access_token}`, 'content-type': 'application/json' }, body: '{}' });
+      const ax = await rr.json().catch(() => null);
+      if (rr.ok && ax?.profile_role === p.role) apiLinked += 1;
+    }
   }
   say(`  portal profiles: ${profiles.length} · without an account: ${orphans}`);
-  say(`  accounts that can sign in: ${usable} of ${profiles.length} · resolving to their own portal record and role: ${linked} of ${profiles.length}`);
+  say(`  accounts that can sign in: ${usable} of ${profiles.length} · whose sign-in resolves to their own portal record and role: ${linked} of ${profiles.length}`);
+  say(`  same check through the API layer: ${ready ? `${apiLinked} of ${profiles.length}` : 'not possible (API layer does not serve the portal functions)'}`);
   say(`  verified authenticator factors restored: ${factors}${AUTH_MODE === 'fallback' || missing.length ? ' (recreated accounts have none: re-enrol)' : ' (the same authenticator apps keep working)'}`);
   for (const pr of [...new Set(problems)]) say(`  problem: ${pr}`);
   const authTablesOk = AUTH_MODE === 'fallback' || [...AUTH_ONLY].every((t) => !failed[t]);
@@ -140,6 +172,7 @@ try {
   writeFileSync(join(OUT, `${tag}.txt`), lines.join('\n') + '\n', { mode: 0o600 });
   writeFileSync(join(OUT, `${tag}.status`), status.startsWith('PASS (fallback)') ? 'fallback' : status.startsWith('PASS') ? 'pass' : 'fail');
   if (!FALLBACK) writeFileSync(join(OUT, 'FILE-RECORDS.status'), filesOk ? 'pass' : 'fail');
+  if (!FALLBACK) writeFileSync(join(OUT, 'API.status'), ready && apiLinked === profiles.length ? 'pass' : 'fail');
 } finally {
   await db.end();
 }

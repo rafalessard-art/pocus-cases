@@ -21,7 +21,7 @@ const MIME = { mp4: 'video/mp4', webm: 'video/webm', png: 'image/png', jpg: 'ima
 const db = new pg.Client({ connectionString: T_DB });
 await db.connect();
 const st = (f) => (existsSync(join(OUT, f)) ? readFileSync(join(OUT, f), 'utf8').trim() : 'not run');
-const AUTH = st('AUTH-RECOVERY.status'), DRILL = st('AUTH-FALLBACK.status'), RECORDS = st('FILE-RECORDS.status');
+const AUTH = st('AUTH-RECOVERY.status'), DRILL = st('AUTH-FALLBACK.status'), RECORDS = st('FILE-RECORDS.status'), API = st('API.status');
 const lines = [`Restore test at ${new Date().toISOString()} (backup taken ${manifest.at})`, ''];
 try {
   // buckets exist after the schema/storage restore; make sure, without changing their settings if present
@@ -73,7 +73,8 @@ try {
     `2. Stored files and their records: ${filesPass ? 'PASS' : 'FAIL'}`,
     `3. Authentication recovery: ${authText}`,
     `4. Fallback procedure drill (recreate accounts with the same id): ${DRILL === 'fallback' ? 'PASS' : DRILL.toUpperCase()}`,
-    `OVERALL: ${appPass && filesPass && AUTH === 'pass' && DRILL === 'fallback' ? 'COMPLETE' : appPass && filesPass && AUTH !== 'fail' ? 'PARTIAL — see section 3' : 'NOT RESTORABLE AS IS — see the failing sections'}`,
+    `5. API layer serves the restored database to signed-in accounts: ${API === 'pass' ? 'PASS' : API.toUpperCase()}`,
+    `OVERALL: ${appPass && filesPass && AUTH === 'pass' && DRILL === 'fallback' && API === 'pass' ? 'COMPLETE' : appPass && filesPass && AUTH !== 'fail' ? 'PARTIAL — see the sections not marked PASS' : 'NOT RESTORABLE AS IS — see the failing sections'}`,
     '');
 } finally {
   await db.end();
