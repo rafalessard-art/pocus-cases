@@ -165,7 +165,7 @@ try {
   for (const pr of [...new Set(problems)]) say(`  problem: ${pr}`);
   const authTablesOk = AUTH_MODE === 'fallback' || [...AUTH_ONLY].every((t) => !failed[t]);
   const status = usable === profiles.length && linked === profiles.length && orphans === 0
-    ? (authTablesOk && !missing.length ? 'PASS — accounts restored with their passwords and authenticators' : 'PASS (fallback) — every account recreated and linked; passwords and authenticators must be set again')
+    ? (authTablesOk && !missing.length ? `PASS — accounts restored with their passwords${factors ? ' and authenticators' : ' (no authenticator was enrolled when the backup was taken)'}` : 'PASS (fallback) — every account recreated and linked; passwords and authenticators must be set again')
     : 'FAIL — not every portal account can be recovered';
   say(`  authentication recovery: ${status}`);
   const filesOk = !failed['storage.objects'] && !failed['storage.buckets'];

@@ -65,7 +65,7 @@ try {
       (select count(*) from public.media_versions mv join storage.objects o on o.bucket_id = 'exam-media' and o.name = mv.storage_path)::int as media_with_file`);
   lines.push(`spot checks: exams ${fx.rows[0].exams} · answer keys ${fx.rows[0].keys} · media attached to questions ${fx.rows[0].attached_media} · media versions with their file ${fx.rows[0].media_with_file}`);
   const appPass = APP_RESTORE === 'ok' && diffs.length === 0;
-  const authText = { pass: 'PASS — accounts restored with passwords and authenticators, each linked to its own portal record',
+  const authText = { pass: 'PASS — accounts restored with their passwords (and any enrolled authenticators), each linked to its own portal record',
     fallback: 'PARTIAL — sign-in tables did not restore; every account was recreated with its original id and linked, but passwords and authenticators must be set again',
     fail: 'FAIL — not every portal account could be recovered', 'not run': 'NOT RUN' }[AUTH] ?? AUTH;
   lines.splice(2, 0,
