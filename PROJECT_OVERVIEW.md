@@ -95,6 +95,11 @@ How each loop is done: you export an MP4 from QPath. Claude blacks out the burne
 
 ## What Claude changed most recently
 
+- **Nov 30 (night) — approvals and A1:**
+  - **your approvals:** the full post-test (50 questions, 34 media) for this limited departmental evaluation; corrections in the review copy only (PT-44 description; Utah attribution on PT-14 and the PT-40 still); PT-35 kept with its source still to confirm; the two rehearsal functions; the exam stays a draft; the DEMO exam is kept for faculty results;
+  - **A1 done:** Supabase project **pocus-portal-review** created in **Canada (Central)**, Free plan (organization still free; the US project is untouched);
+  - **rehearsal functions verified by tests:** SECURITY DEFINER, STABLE (Postgres refuses writes), fixed search path, no anonymous or public execute; refused for expired, revoked and switched-off reviewer access; owner needs an authenticator-confirmed session when MFA is required (10 rehearsal tests);
+  - **export:** pre-fills the approved corrections, selects the post-test by title, and fails unless all 50 questions and 34 media are exported.
 - **Nov 30 (later) — post-test media review (no content removed, US portal unchanged):**
   - read-only screen: 50 questions and 34 media, all authorized and de-identified;
   - PT-14, PT-35 and PT-40 have documentation gaps (origin, attribution, licence), not confirmed privacy or authorization issues, so they stay in;
