@@ -1,6 +1,6 @@
 # POCUS Portal — Project Overview
 
-*The one page to open first. Last updated: **Nov 26, 2026**. Updated after every meaningful change.*
+*The one page to open first. Last updated: **Nov 30, 2026**. Updated after every meaningful change.*
 
 > This repository is public. This page never contains answer keys, exam content, real learner data, passwords or keys.
 
@@ -20,7 +20,10 @@
     - ✅ **selective export/import** of the post-test from the encrypted backup, with exclusions reported for decision;
     - ✅ release check that verifies the intended exam.
 
-    **Next:** run the export on the Mac to get the decisions report. Then WP4B, one approval per hosted step (A1–A6), then WP4C acceptance and WP5 access. The US portal is unchanged. The second backup copy is due Dec 1.
+    - ✅ export on the Mac: 50 of 50 questions, 34 of 34 media, 50 keys, approved corrections applied;
+    - ✅ WP4B A1 (Canadian project), A4 (demonstration sign-in function), A5 (review-branch build settings).
+
+    **Next:** A2 (build the review database, your Terminal command), A3 (sign-in settings), A6 (import the post-test), owner MFA, then WP4C acceptance and WP5 access. The US portal is unchanged. The second backup copy is due Dec 1.
 - **Infrastructure:** free plans only for now (Supabase Free, Vercel Hobby). The existing US project stays the development demo; a second, Canadian project is planned for stakeholder review.
 - **Data:** fictional residents only. Nothing is merged to `main`, and no real learners are enrolled.
 
@@ -95,6 +98,9 @@ How each loop is done: you export an MP4 from QPath. Claude blacks out the burne
 
 ## What Claude changed most recently
 
+- **Nov 30 (late night) — A4 and A5 (review environment, nothing shared):**
+  - **A4:** the demonstration sign-in function is deployed to the Canadian project; its allowed-origin setting is entered by you in the dashboard;
+  - **A5:** the four build settings (Canadian project address and its own public key, demonstration sign-in on, expected environment `review`) are saved in Vercel for **Preview, branch `review` only**; Production is untouched. A `review` branch now exists and builds behind deployment protection. Until A2 runs, the portal there signs people out because no review database is set up yet (by design).
 - **Nov 30 (night) — approvals and A1:**
   - **your approvals:** the full post-test (50 questions, 34 media) for this limited departmental evaluation; corrections in the review copy only (PT-44 description; Utah attribution on PT-14 and the PT-40 still); PT-35 kept with its source still to confirm; the two rehearsal functions; the exam stays a draft; the DEMO exam is kept for faculty results;
   - **A1 done:** Supabase project **pocus-portal-review** created in **Canada (Central)**, Free plan (organization still free; the US project is untouched);
