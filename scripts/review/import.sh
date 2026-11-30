@@ -2,7 +2,7 @@
 # Import an exported examination bundle into the SEPARATE Canadian review database, then run the release check.
 # Run on the Mac after the owner has approved this step and created their review account.
 #
-#   bash scripts/review/import.sh <review-project-ref> /Volumes/POCUS-Backups/review-content/<date>
+#   bash scripts/review/import.sh <review-project-ref> [/Volumes/POCUS-Backups/review-content/<date>]   # default: newest bundle
 #
 # Credentials are typed into hidden prompts and never written down. The bundle never leaves the encrypted image
 # except to be uploaded to the review project.
@@ -12,7 +12,7 @@ cd "$SELF_DIR/../.."
 if command -v brew >/dev/null && [ -d "$(brew --prefix node@22 2>/dev/null)/bin" ]; then
   export PATH="$(brew --prefix node@22)/bin:$PATH"
 fi
-REF=${1:-}; BUNDLE=${2:-}
+REF=${1:-}; BUNDLE=${2:-$(ls -1d /Volumes/POCUS-Backups/review-content/20*/ 2>/dev/null | sort | tail -1)}; BUNDLE=${BUNDLE%/}
 case "$REF" in ''|*[!a-z0-9]*) echo "Usage: bash scripts/review/import.sh <review-project-ref> <bundle-dir>"; exit 2;; esac
 [ ${#REF} -eq 20 ] && [ "$REF" != ngnggoekezucadlwiomp ] || { echo "ABORT: not a separate review project reference."; exit 1; }
 case "$BUNDLE" in /Volumes/POCUS-Backups/review-content/*) ;; *) echo "ABORT: the bundle must be in the encrypted image."; exit 1;; esac
