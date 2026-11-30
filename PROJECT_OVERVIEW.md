@@ -95,6 +95,11 @@ How each loop is done: you export an MP4 from QPath. Claude blacks out the burne
 
 ## What Claude changed most recently
 
+- **Nov 30 (later) — post-test media review (no content removed, US portal unchanged):**
+  - read-only screen: 50 questions and 34 media, all authorized and de-identified;
+  - PT-14, PT-35 and PT-40 have documentation gaps (origin, attribution, licence), not confirmed privacy or authorization issues, so they stay in;
+  - PT-44's video is clean, but its description holds an archive clip number. The export can now apply owner-approved text corrections to the **review copy only**;
+  - empty licence fields exclude nothing.
 - **Nov 30 (evening) — the real post-test in the reviewer environment (local only, nothing hosted created):**
   - **exam rehearsal:** reviewers and the owner sit any reviewer-visible exam in the real exam player and see the real result view. Answers stay in the browser; `rehearse_exam` grades them read-only with the real scoring rules. No attempt, response or score is stored. This replaces the simplified walkthrough, and old links redirect;
   - **selective export/import** (`scripts/review/export.sh`, `import.sh`):
