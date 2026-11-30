@@ -53,8 +53,14 @@ try {
     for (const r of rows) console.log(`${r.id}  ${r.title}${r.archived ? ' (archived)' : ''}  versions: ${(r.versions ?? []).map((v) => `v${v.version} ${v.status} ${v.items} items`).join('; ')}`);
     process.exit(0);
   }
-  const examId = arg('--exam');
-  if (!examId) throw new Error('Choose the examination: --list, then --exam <id>');
+  let examId = arg('--exam');
+  const byTitle = arg('--exam-title');
+  if (!examId && byTitle) {
+    const found = await q(`select id from public.exams where title = $1 and archived_at is null`, [byTitle]);
+    if (found.length !== 1) throw new Error(`expected one examination titled "${byTitle}", found ${found.length}`);
+    examId = found[0].id;
+  }
+  if (!examId) throw new Error('Choose the examination: --list, then --exam <id> (or --exam-title "<title>")');
   if (!BACKUP_DIR || !existsSync(path.join(BACKUP_DIR, 'storage'))) throw new Error('Set BACKUP_DIR to the hosted backup that the source database was restored from (it holds storage/).');
   const okOut = OUT_DIR && (OUT_DIR.startsWith('/Volumes/POCUS-Backups/') || (process.env.REVIEW_CONTENT_TEST === '1' && OUT_DIR.startsWith(tmpdir())));
   if (!okOut) throw new Error('OUT_DIR must be inside the encrypted backup image (/Volumes/POCUS-Backups/…).');
@@ -232,6 +238,7 @@ try {
   L.push(`Review content export · ${content.exported_from.at}`);
   L.push(`Examination version ${ver.version} (${ver.status}) · questions in source ${items.length} · included ${keptItems.length} · excluded ${items.length - keptItems.length}`);
   L.push(`Media used by the examination ${Object.keys(mvs).length} · included ${outMv.length} · excluded ${Object.values(mediaDecision).filter((d) => !d.include).length}`);
+  L.push(`Answer keys exported ${content.tables.question_keys.length} (scored questions without a key: ${keptItems.filter((i) => { const v = qvs.find((x) => x.id === i.question_version_id); return v.type !== 'short_answer' && !keys[v.id]; }).length})`);
   L.push(`Faculty review notes blanked: ${blankedNotes} · authors removed (re-assigned to the review owner on import)`);
   L.push(`Metadata corrected in the review copy only (source unchanged): ${corrected.length ? corrected.join('; ') : 'none'}`);
   L.push('');
@@ -254,6 +261,12 @@ try {
   for (const d of Object.values(mediaDecision).filter((x) => x.codec)) {
     L.push(`  ${d.key}: ${d.codec.codec}${d.codec.profile ? ` ${d.codec.profile}` : ''} · ${d.codec.appleOk ? 'plays on Apple devices' : d.convert ?? 'NOT Apple-compatible'}${d.include ? '' : ' (excluded)'}`);
   }
+  const expectItems = arg('--expect-items'), expectMedia = arg('--expect-media');
+  const expectOk = (!expectItems || Number(expectItems) === keptItems.length) && (!expectMedia || Number(expectMedia) === outMv.length);
+  if (expectItems || expectMedia) {
+    L.push('');
+    L.push(`EXPECTED ${expectItems ?? '?'} questions and ${expectMedia ?? '?'} media: ${expectOk ? 'MET' : `NOT MET (got ${keptItems.length} and ${outMv.length})`}`);
+  }
   const decisions = L.join('\n') + '\n';
   writeFileSync(path.join(OUT_DIR, 'DECISIONS.txt'), decisions, { mode: 0o600 });
 
@@ -267,6 +280,7 @@ try {
   writeFileSync(path.join('.wp4', `review-content-decisions-${stamp}.txt`), decisions, { mode: 0o600 });
   console.log(decisions);
   console.log(`Bundle written to ${OUT_DIR}`);
+  if (!expectOk) process.exitCode = 1;
 } finally {
   await db.query('rollback').catch(() => {});
   await db.end();
