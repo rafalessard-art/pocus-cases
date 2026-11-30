@@ -16,13 +16,17 @@
  * Prints counts and PASS/FAIL only: no names, emails, ids or content. Exit code 1 on any FAIL.
  */
 import pg from 'pg';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const US_DEVELOPMENT_REF = 'ngnggoekezucadlwiomp';
 const stage = (process.argv.find((a) => a.startsWith('--stage=')) ?? '--stage=release').split('=')[1];
+// The bundle manifest of the imported examination (scripts/review/export-content.mjs), if any.
+const manifestPath = process.argv.find((a) => a.startsWith('--manifest='))?.slice('--manifest='.length);
+const manifest = manifestPath ? JSON.parse(readFileSync(manifestPath, 'utf8')) : null;
+const FIXTURE_AUTHOR = 'fe000000-0000-4000-a000-000000000001';
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('Set DATABASE_URL');
 const u = new URL(url);
@@ -93,7 +97,7 @@ try {
       select (select count(*) from public.question_versions)::int as versions,
              (select count(*) from public.question_versions qv where qv.id not in (select question_version_id from visible_qv))::int as outside,
              (select count(*) from public.question_keys k where k.question_version_id not in (select question_version_id from visible_qv))::int as keys_outside`);
-  check('no questions or answer keys outside the demonstration exam', q.outside === 0 && q.keys_outside === 0,
+  check('no questions or answer keys outside the reviewer-visible exams', q.outside === 0 && q.keys_outside === 0,
     `${q.versions} question versions · outside ${q.outside} · keys outside ${q.keys_outside}`);
 
   // ---- media and stored files ---------------------------------------------------------
@@ -111,6 +115,43 @@ try {
     from storage.objects o`);
   check('every stored file accounted for', o.media_unaccounted + o.evidence_unaccounted + o.other_buckets === 0,
     `${o.total} files · unaccounted exam media ${o.media_unaccounted} · unaccounted evidence ${o.evidence_unaccounted} · other buckets ${o.other_buckets}`);
+
+  // ---- the intended examination (manifest from the export) ------------------------------------------------
+  if (manifest) {
+    const x = await one(`select
+        (select reviewer_visible from public.exams where id = $1) as visible,
+        (select count(*) from public.exam_items where exam_version_id = $2)::int as items,
+        (select count(*) from public.exam_items ei join public.question_versions qv on qv.id = ei.question_version_id
+          where ei.exam_version_id = $2 and qv.type <> 'short_answer'
+            and not exists (select 1 from public.question_keys k where k.question_version_id = qv.id))::int as missing_keys,
+        (select count(*) from public.question_version_media qvm join public.exam_items ei on ei.question_version_id = qvm.question_version_id
+           join public.media_versions mv on mv.id = qvm.media_version_id join public.media_assets ma on ma.id = mv.asset_id
+          where ei.exam_version_id = $2 and (not ma.reviewer_visible or ma.archived_at is not null or mv.upload_status <> 'uploaded'
+            or not exists (select 1 from storage.objects o where o.bucket_id = 'exam-media' and o.name = mv.storage_path)))::int as broken_media,
+        (select count(*) from jsonb_to_recordset($3::jsonb) as m(media_version_id uuid, storage_path text, sha256 text)
+          where not exists (select 1 from public.media_versions mv join public.media_assets ma on ma.id = mv.asset_id
+                             where mv.id = m.media_version_id and mv.storage_path = m.storage_path and mv.sha256 = m.sha256 and ma.reviewer_visible
+                               and exists (select 1 from storage.objects o where o.bucket_id = 'exam-media' and o.name = mv.storage_path)))::int as media_missing`,
+      [manifest.exam_id, manifest.exam_version_id, JSON.stringify(manifest.media)]);
+    check('intended examination present', x.visible === true && x.items === manifest.items && x.missing_keys === 0 && x.broken_media === 0 && x.media_missing === 0,
+      `reviewer-visible ${x.visible ?? 'missing'} · items ${x.items} of ${manifest.items} · scored items without a key ${x.missing_keys} · broken media references ${x.broken_media} · authorized media missing or changed ${x.media_missing} of ${manifest.media.length}`);
+    const y = await one(`select
+        (select count(*) from public.exams where id <> $1 and created_by is distinct from $2)::int as other_exams,
+        (select count(*) from public.media_assets ma where created_by is distinct from $2
+            and ma.id not in (select (m ->> 'asset_id')::uuid from jsonb_array_elements($3::jsonb) m))::int as other_media`,
+      [manifest.exam_id, FIXTURE_AUTHOR, JSON.stringify(manifest.media)]);
+    check('no other examinations', y.other_exams === 0, `beyond the intended examination and the fictional DEMO: ${y.other_exams}`);
+    check('no other media', y.other_media === 0, `beyond the authorized examination media and the simulator loops: ${y.other_media}`);
+  }
+  const idn = await one(`with t as (
+      select qv.stem || ' ' || qv.options::text || ' ' || qv.explanation || ' ' || coalesce(k.key::text, '') as x
+        from public.question_versions qv left join public.question_keys k on k.question_version_id = qv.id
+      union all select caption from public.question_version_media
+      union all select title || ' ' || description || ' ' || source || ' ' || attribution from public.media_assets
+      union all select title || ' ' || instructions from public.exam_versions)
+    select count(*) filter (where x ~ '\\d{6,}' or x ~ '\\m\\d{1,4}[-/.]\\d{1,2}[-/.]\\d{1,4}\\M'
+                              or x ~* '\\m(mrn|dob|d\\.o\\.b|date of birth|health card|ohip|patient name)\\M')::int as n from t`);
+  check('no identifier-like text in examination content', idn.n === 0, `${idn.n} field(s) with a 6+ digit number, a date or an MRN/DOB word`);
 
   // ---- records that must survive releases --------------------------------------------------
   const r = await one(`select (select count(*) from public.review_feedback)::int as feedback, (select count(*) from public.demo_grants)::int as grants,
