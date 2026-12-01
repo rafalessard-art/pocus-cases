@@ -23,7 +23,7 @@
     - ✅ export on the Mac: 50 of 50 questions, 34 of 34 media, 50 keys, approved corrections applied;
     - ✅ WP4B A1 (Canadian project), A2 (review database built from the migrations, with fictional content), A3 (sign-in settings and your owner account), A4 (demonstration sign-in function), A5 (review-branch build settings), A6 (post-test imported and verified).
 
-    **Next:** the final release check, then WP4C acceptance and WP5 access. The US portal is unchanged. The second backup copy is due Dec 1.
+    **Next:** WP4C hosted acceptance, then WP5 acceptance and WP5 access. The US portal is unchanged. The second backup copy is due Dec 1.
 - **Infrastructure:** free plans only for now (Supabase Free, Vercel Hobby). The existing US project stays the development demo; a second, Canadian project is planned for stakeholder review.
 - **Data:** fictional residents only. Nothing is merged to `main`, and no real learners are enrolled.
 
@@ -98,6 +98,7 @@ How each loop is done: you export an MP4 from QPath. Claude blacks out the burne
 
 ## What Claude changed most recently
 
+- **Nov 30 (night) — final release check (release stage) on the review project:** every check passes except "owner has two verified authenticators", which is the backup-authenticator exception you approved. The check now also says plainly when a database password is rejected.
 - **Nov 30 (night) — owner MFA on (review project):** your owner account has one authenticator, and administrator rights now need an authenticator-confirmed session. **Temporary exception, at your request:** the backup authenticator is postponed because the app kept crashing. Until it's added, a lost phone means the dashboard recovery steps (break-glass in REVIEW_ENVIRONMENT.md), and the release check reports that line as FAIL. Add it before WP5.
 - **Nov 30 (late night) — A6: post-test imported into the Canadian review project:**
   - 50 questions, 50 answer keys and 34 media imported. All 34 files were read back with matching checksums;
