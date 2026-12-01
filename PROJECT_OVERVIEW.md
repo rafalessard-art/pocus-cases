@@ -98,7 +98,7 @@ How each loop is done: you export an MP4 from QPath. Claude blacks out the burne
 
 ## What Claude changed most recently
 
-- **Dec 1 — copyright line (development branch; not yet in the reviewer build):** a small italic footer on every portal page and on the sign-in page, matching the case series. It reads: "© 2026 R. Lessard — POCUS Rotation Portal. For educational use. Examination content and media remain the property of their authors and sources." The exam player stays full-screen without it.
+- **Dec 1 — copyright line (development branch; not yet in the reviewer build):** a small italic footer on every portal page and on the sign-in page, matching the case series. It reads: "© 2026 R. Lessard — POCUS Portal. For educational use. Examination content and media remain the property of their authors and sources." The exam player stays full-screen without it.
 - **Dec 1 — fictional results on the real post-test (review copy only, at your request):**
   - the review copy of the post-test is **published in the review environment only**, so the Faculty and Admin views show the real exam. Its instructions say it is a review copy and that the departmental post-test stays a draft pending faculty sign-off;
   - fictional results: Avery Lin 46/50 and Blake Moreau 33/50 (below the Draft pass mark), both released, in Block 2; Casey Nguyen 40/50 in Block 5, awaiting release;
