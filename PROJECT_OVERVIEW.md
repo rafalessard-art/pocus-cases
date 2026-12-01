@@ -98,6 +98,7 @@ How each loop is done: you export an MP4 from QPath. Claude blacks out the burne
 
 ## What Claude changed most recently
 
+- **Dec 1 — WP5 started:** the Vercel Shareable Link for the `review` branch is created, at your request; no other shareable link existed, so none was revoked. It follows the branch's newest deployment. The link itself is never written here. Next, you issue the access code and send the link and the code separately.
 - **Dec 1 — copyright line, released to the reviewer build (`review` at 56d4a64, with your approval):** a small italic footer on every portal page and on the sign-in page, matching the case series. It reads: "© 2026 R. Lessard — POCUS Portal. For educational use. Examination content and media remain the property of their authors and sources." The exam player stays full-screen without it.
 - **Dec 1 — fictional results on the real post-test (review copy only, at your request):**
   - the review copy of the post-test is **published in the review environment only**, so the Faculty and Admin views show the real exam. Its instructions say it is a review copy and that the departmental post-test stays a draft pending faculty sign-off;
