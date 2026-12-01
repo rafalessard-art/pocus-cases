@@ -23,7 +23,7 @@
     - ✅ export on the Mac: 50 of 50 questions, 34 of 34 media, 50 keys, approved corrections applied;
     - ✅ WP4B A1 (Canadian project), A2 (review database built from the migrations, with fictional content), A3 (sign-in settings and your owner account), A4 (demonstration sign-in function), A5 (review-branch build settings), A6 (post-test imported and verified).
 
-    **Next:** WP5 (yours): issue the administrators' code and share the protected link acceptance and WP5 access. The US portal is unchanged. The second backup copy is due Dec 1.
+    **Next:** reviewer feedback from the two administrators (access sent Dec 1; code valid to Jan 15, 2027); backup owner authenticator acceptance and WP5 access. The US portal is unchanged. The second backup copy is due Dec 1.
 - **Infrastructure:** free plans only for now (Supabase Free, Vercel Hobby). The existing US project stays the development demo; a second, Canadian project is planned for stakeholder review.
 - **Data:** fictional residents only. Nothing is merged to `main`, and no real learners are enrolled.
 
@@ -98,6 +98,7 @@ How each loop is done: you export an MP4 from QPath. Claude blacks out the burne
 
 ## What Claude changed most recently
 
+- **Dec 1 — WP5 done: reviewer access sent.** You emailed the two program administrators the protected link and one shared access code (one email, at your choice). One code is active, valid until Jan 15, 2027; no reviewer has signed in yet. Their feedback arrives in your Demonstration access inbox, which only you can read. Next: collect their feedback and add the backup owner authenticator (deferred).
 - **Dec 1 — WP5 started:** the Vercel Shareable Link for the `review` branch is created, at your request; no other shareable link existed, so none was revoked. It follows the branch's newest deployment. The link itself is never written here. Next, you issue the access code and send the link and the code separately.
 - **Dec 1 — copyright line, released to the reviewer build (`review` at 56d4a64, with your approval):** a small italic footer on every portal page and on the sign-in page, matching the case series. It reads: "© 2026 R. Lessard — POCUS Portal. For educational use. Examination content and media remain the property of their authors and sources." The exam player stays full-screen without it.
 - **Dec 1 — fictional results on the real post-test (review copy only, at your request):**
