@@ -23,7 +23,7 @@
     - ✅ export on the Mac: 50 of 50 questions, 34 of 34 media, 50 keys, approved corrections applied;
     - ✅ WP4B A1 (Canadian project), A2 (review database built from the migrations, with fictional content), A3 (sign-in settings and your owner account), A4 (demonstration sign-in function), A5 (review-branch build settings), A6 (post-test imported and verified).
 
-    **Next:** reviewer feedback from the two administrators (access sent Dec 1; code valid to Jan 15, 2027); backup owner authenticator acceptance and WP5 access. The US portal is unchanged. The second backup copy is due Dec 1.
+    **Next:** reviewer feedback from the two administrators (access sent Dec 1; code valid to Jan 15, 2027); the backup owner authenticator; the second encrypted backup copy. The US portal is unchanged.
 - **Infrastructure:** free plans only for now (Supabase Free, Vercel Hobby). The existing US project stays the development demo; a second, Canadian project is planned for stakeholder review.
 - **Data:** fictional residents only. Nothing is merged to `main`, and no real learners are enrolled.
 
