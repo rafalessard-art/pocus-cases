@@ -49,7 +49,12 @@ if (local) {
 }
 
 const db = new pg.Client({ connectionString: url, ...(local ? {} : { ssl: { rejectUnauthorized: false } }) });
-await db.connect();
+try { await db.connect(); } catch (err) {
+  const why = err?.code === '28P01' ? 'the database password was not accepted (re-copy it from your password manager and run again)'
+    : `could not connect (${err?.code ?? err?.message ?? 'unknown error'})`;
+  console.log(`Review database release check (stage: ${stage}): NOT RUN — ${why}`);
+  process.exit(1);
+}
 await db.query('set default_transaction_read_only = on');
 const one = async (q, p = []) => (await db.query(q, p)).rows[0];
 try {
