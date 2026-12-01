@@ -100,7 +100,7 @@ export function TopNav({ children }: { children?: ReactNode }) {
 export function SiteFooter() {
   return (
     <footer className="site-footer" data-testid="site-footer">
-      © {new Date().getFullYear()} Raphael Lessard, MD — POCUS Rotation Portal. For educational use. Examination content and media remain
+      © {new Date().getFullYear()} R. Lessard — POCUS Rotation Portal. For educational use. Examination content and media remain
       the property of their authors and sources.
     </footer>
   );
