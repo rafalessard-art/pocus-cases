@@ -21,9 +21,9 @@
     - ✅ release check that verifies the intended exam.
 
     - ✅ export on the Mac: 50 of 50 questions, 34 of 34 media, 50 keys, approved corrections applied;
-    - ✅ WP4B A1 (Canadian project), A4 (demonstration sign-in function), A5 (review-branch build settings).
+    - ✅ WP4B A1 (Canadian project), A2 (review database built from the migrations, with fictional content), A4 (demonstration sign-in function), A5 (review-branch build settings).
 
-    **Next:** A2 (build the review database, your Terminal command), A3 (sign-in settings), A6 (import the post-test), owner MFA, then WP4C acceptance and WP5 access. The US portal is unchanged. The second backup copy is due Dec 1.
+    **Next:** A3 (sign-in settings and your own account), A6 (import the post-test), owner MFA, then WP4C acceptance and WP5 access. The US portal is unchanged. The second backup copy is due Dec 1.
 - **Infrastructure:** free plans only for now (Supabase Free, Vercel Hobby). The existing US project stays the development demo; a second, Canadian project is planned for stakeholder review.
 - **Data:** fictional residents only. Nothing is merged to `main`, and no real learners are enrolled.
 
@@ -98,6 +98,10 @@ How each loop is done: you export an MP4 from QPath. Claude blacks out the burne
 
 ## What Claude changed most recently
 
+- **Nov 30 (late night) — A2: review database built:**
+  - full local validation passed first (75 unit, 147 database, 6 sign-in, 4 browser tests; 0 known vulnerabilities);
+  - the Canadian database was built from all 18 migrations, with settings `review`, demonstration access on, your owner invitation and the fictional content;
+  - setup release check: all PASS, except what waits for your own account and authenticators. The check had wrongly reported your own pending invitation as a FAIL. It now shows it as WAIT during setup, and only for a single owner invitation.
 - **Nov 30 (late night) — A4 and A5 (review environment, nothing shared):**
   - **A4:** the demonstration sign-in function is deployed to the Canadian project; its allowed-origin setting is entered by you in the dashboard;
   - **A5:** the four build settings (Canadian project address and its own public key, demonstration sign-in on, expected environment `review`) are saved in Vercel for **Preview, branch `review` only**; Production is untouched. A `review` branch now exists and builds behind deployment protection. Until A2 runs, the portal there signs people out because no review database is set up yet (by design).

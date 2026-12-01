@@ -82,9 +82,13 @@ try {
       select (select count(*) from auth.mfa_factors m where m.user_id = pr.id and m.status = 'verified' and m.factor_type = 'totp') as n
         from public.profiles pr where pr.role = 'admin' and not pr.is_fixture) x`).catch(() => ({ min_factors: 0 }));
   check('owner has two verified authenticators', p.owners > 0 && f.min_factors >= 2, `fewest per owner account: ${f.min_factors}`, stage === 'setup');
-  const inv = await one(`select count(*)::int as n from public.invitations where revoked_at is null and role <> 'reviewer' and email !~ '@fixture\\.invalid$'
+  const inv = await one(`select count(*)::int as n, count(*) filter (where role = 'admin')::int as admin
+                           from public.invitations where revoked_at is null and role <> 'reviewer' and email !~ '@fixture\\.invalid$'
                             and not exists (select 1 from public.profiles pr where pr.email = invitations.email)`);
-  check('no open invitations for new people', inv.n === 0, `${inv.n} open`);
+  // During setup, before the owner's account exists, the owner's own invitation is the one expected open invitation.
+  const ownerPending = stage === 'setup' && p.owners === 0 && inv.n === 1 && inv.admin === 1;
+  check('no open invitations for new people', inv.n === 0,
+    ownerPending ? '1 open: the owner invitation, until you create your account' : `${inv.n} open`, ownerPending);
 
   // ---- blocks, exams, questions, keys -----------------------------------------------
   const b = await one(`select count(*)::int as total, count(*) filter (where not is_fixture)::int as real from public.cohorts`);
