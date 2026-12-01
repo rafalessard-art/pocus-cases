@@ -21,9 +21,9 @@
     - ✅ release check that verifies the intended exam.
 
     - ✅ export on the Mac: 50 of 50 questions, 34 of 34 media, 50 keys, approved corrections applied;
-    - ✅ WP4B A1 (Canadian project), A2 (review database built from the migrations, with fictional content), A4 (demonstration sign-in function), A5 (review-branch build settings).
+    - ✅ WP4B A1 (Canadian project), A2 (review database built from the migrations, with fictional content), A3 (sign-in settings), A4 (demonstration sign-in function), A5 (review-branch build settings).
 
-    **Next:** A3 (sign-in settings and your own account), A6 (import the post-test), owner MFA, then WP4C acceptance and WP5 access. The US portal is unchanged. The second backup copy is due Dec 1.
+    **Next:** your own account, A6 (import the post-test), owner MFA, then WP4C acceptance and WP5 access. The US portal is unchanged. The second backup copy is due Dec 1.
 - **Infrastructure:** free plans only for now (Supabase Free, Vercel Hobby). The existing US project stays the development demo; a second, Canadian project is planned for stakeholder review.
 - **Data:** fictional residents only. Nothing is merged to `main`, and no real learners are enrolled.
 
@@ -98,6 +98,7 @@ How each loop is done: you export an MP4 from QPath. Claude blacks out the burne
 
 ## What Claude changed most recently
 
+- **Nov 30 (late night) — A3: sign-in settings (Canadian project):** email sign-in only, with new sign-ups off. Phone, social and anonymous sign-in are off. Passwords need at least 12 characters, and authenticator apps (TOTP) are on. The Before User Created hook is set to the invitation check, which only the Auth service can run. The Site URL and the only redirect URL are the `review` branch address. Your own account is next.
 - **Nov 30 (late night) — A2: review database built:**
   - full local validation passed first (75 unit, 147 database, 6 sign-in, 4 browser tests; 0 known vulnerabilities);
   - the Canadian database was built from all 18 migrations, with settings `review`, demonstration access on, your owner invitation and the fictional content;
