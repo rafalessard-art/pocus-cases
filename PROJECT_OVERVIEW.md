@@ -98,6 +98,12 @@ How each loop is done: you export an MP4 from QPath. Claude blacks out the burne
 
 ## What Claude changed most recently
 
+- **Dec 1 — fictional results on the real post-test (review copy only, at your request):**
+  - the review copy of the post-test is **published in the review environment only**, so the Faculty and Admin views show the real exam. Its instructions say it is a review copy and that the departmental post-test stays a draft pending faculty sign-off;
+  - fictional results: Avery Lin 46/50 and Blake Moreau 33/50 (below the Draft pass mark), both released, in Block 2; Casey Nguyen 40/50 in Block 5, awaiting release;
+  - the DEMO exam is removed, so reviewers see one exam; its two simulator loops stay in the media library;
+  - question 17 (whose loop is still pending) keeps its "flagged for faculty review" mark; that is the one publishing check the review copy accepts;
+  - done with `scripts/review/post-test-results.sql` (one transaction; reviewer build unchanged). Tests: 4 new on a synthetic stand-in. On the review project: 3 attempts, 150 responses, every guard back on.
 - **Nov 30 (night) — WP4C passed:**
   - **your checks:** the videos play in Safari on Mac and iPhone/iPad; feedback reached your inbox (marked actioned); the test code is revoked;
   - **after the revoke:** the reviewer session lost access at once, even with its sign-in token still unexpired. Its role is gone; the exam list, questions and feedback are refused; reloading lands on the sign-in page. No code or reviewer access is active;
