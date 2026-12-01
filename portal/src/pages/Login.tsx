@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { supabase, friendly } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
-import { TopNav } from '../components/Layout';
+import { SiteFooter, TopNav } from '../components/Layout';
 import { demoAccessEnabled, redeemDemoCode } from '../lib/demoAccess';
 
 /**
@@ -180,6 +180,7 @@ export function Login() {
           The public teaching cases and interactive tools remain open to everyone at <a href="/">pocus-cases.vercel.app</a>.
         </p>
       </div>
+      <SiteFooter />
     </>
   );
 }

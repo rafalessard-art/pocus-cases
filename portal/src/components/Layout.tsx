@@ -96,6 +96,16 @@ export function TopNav({ children }: { children?: ReactNode }) {
   );
 }
 
+/** Subtle copyright line, in the style of the public case series. Exam content and media keep their own attribution. */
+export function SiteFooter() {
+  return (
+    <footer className="site-footer" data-testid="site-footer">
+      © {new Date().getFullYear()} Raphael Lessard, MD — POCUS Rotation Portal. For educational use. Examination content and media remain
+      the property of their authors and sources.
+    </footer>
+  );
+}
+
 export function Layout() {
   const view = useView();
   return (
@@ -108,6 +118,7 @@ export function Layout() {
           <Outlet />
         </Fragment>
       </main>
+      <SiteFooter />
       <ReadOnlyGuard />
     </>
   );
