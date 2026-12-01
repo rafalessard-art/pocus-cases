@@ -74,7 +74,7 @@ Both steps run on the Mac. The bundle lives only in the encrypted image. The sou
 | A4 | Edge Function `demo-redeem` (JWT verification off, as designed), and the secret `DEMO_ALLOWED_ORIGINS` = the `review` branch address | Claude through the Supabase connector |
 | A5 | Branch `review` at the release candidate. Preview variables **scoped to `review`**: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the review project's *publishable* key), `VITE_DEMO_ACCESS=true`, `VITE_EXPECTED_ENVIRONMENT=review`. Confirm the build log line "review build: environment checks passed". | Claude through git and the Vercel connector |
 | A6 | Import the post-test: `bash scripts/review/import.sh <ref> <bundle>` | You, one command |
-| — | Your authenticators: sign in to the review portal and add an authenticator and a **backup** authenticator (Account → Security). Then `update public.deployment_settings set admin_mfa_required = true;` and run the release check with `--stage=release --manifest=…`; it must PASS. | You (phone); Claude can run the SQL step through the connector |
+| — | Your authenticators: sign in to the review portal and add an authenticator and a **backup** authenticator (Account → Security). Then `update public.deployment_settings set admin_mfa_required = true;` and run `bash scripts/review/release-check.sh <ref>` (release stage, against the newest bundle's manifest); it must PASS. | You (phone); Claude can run the SQL step through the connector |
 | WP4C | Hosted acceptance on that exact deployment | Together |
 | WP5 | The one Shareable Link for `review`, and the demonstration code; send them separately | You only |
 
