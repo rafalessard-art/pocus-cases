@@ -23,7 +23,7 @@
     - ✅ export on the Mac: 50 of 50 questions, 34 of 34 media, 50 keys, approved corrections applied;
     - ✅ WP4B A1 (Canadian project), A2 (review database built from the migrations, with fictional content), A3 (sign-in settings and your owner account), A4 (demonstration sign-in function), A5 (review-branch build settings), A6 (post-test imported and verified).
 
-    **Next:** finish WP4C (your Safari checks, the feedback inbox, revoking the test code), then WP5 acceptance and WP5 access. The US portal is unchanged. The second backup copy is due Dec 1.
+    **Next:** WP5 (yours): issue the administrators' code and share the protected link acceptance and WP5 access. The US portal is unchanged. The second backup copy is due Dec 1.
 - **Infrastructure:** free plans only for now (Supabase Free, Vercel Hobby). The existing US project stays the development demo; a second, Canadian project is planned for stakeholder review.
 - **Data:** fictional residents only. Nothing is merged to `main`, and no real learners are enrolled.
 
@@ -98,6 +98,11 @@ How each loop is done: you export an MP4 from QPath. Claude blacks out the burne
 
 ## What Claude changed most recently
 
+- **Nov 30 (night) — WP4C passed:**
+  - **your checks:** the videos play in Safari on Mac and iPhone/iPad; feedback reached your inbox (marked actioned); the test code is revoked;
+  - **after the revoke:** the reviewer session lost access at once, even with its sign-in token still unexpired. Its role is gone; the exam list, questions and feedback are refused; reloading lands on the sign-in page. No code or reviewer access is active;
+  - **deferred, with your agreement:** the break-glass rehearsal and the backup authenticator;
+  - **the `review` branch is now the stable reviewer build:** it changes only through a release you approve.
 - **Nov 30 (night) — WP4C hosted acceptance, reviewer side (one-day test code issued by you):**
   - **read-only through the hosted API:** all 41 tables refused inserts and updates; 32 write or owner functions refused; storage uploads refused by row-level security in both buckets. The three functions that answered return fictional faculty views by design;
   - **post-test rehearsal in the real player:** all 50 questions, with 24 videos and 11 images loading and playing (H.264 in the desktop app's Chromium); submitted, graded and shown as a result; nothing stored;
